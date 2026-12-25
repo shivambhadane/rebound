@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone reader, merged look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Mukta:wght@400;500&family=Tiro+Devanagari+Marathi&display=swap">
+<style>
+@font-face{font-family:"Google Sans";src:url(/_blob/7bb2572dafd1c2f312b4b03084c81e8b) format("woff2");font-weight:400 700;font-display:swap}
+body{margin:0;background:#fbfcf7}
+a{color:inherit}a:hover{color:#1765cc}
+button,a,input{font-family:inherit}
+:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: 'Google Sans', Mukta, 'Segoe UI', Arial, sans-serif; font-size: 16px; line-height: 1.45; color: #171717; background: #f7efe2">
+<header style="display: flex; min-height: 60px; border-bottom: 1px solid #dccfb9"><a href="MergedHome.dc.html" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; padding: 0 16px; border-right: 1px solid #dccfb9; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: 21px">Rebound</a><div style="display: flex; align-items: center; margin: 0 auto"></div><a href="MergedListen.dc.html" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; padding: 0 14px; border-left: 1px solid #dccfb9">Eyes-free mode</a></header>
+<div style="position: relative; flex: 1; min-height: 0; padding: 18px 16px 78px; background: {{room}}">
+<div aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 60px; height: 60px; background: #ff5228"></div><div aria-hidden="true" style="position: absolute; left: 60px; bottom: 0; width: 60px; height: 30px; background: #ffaf00"></div><div aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 60px; height: 60px; background: #ffaf00; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div>
+<div style="position: relative; height: 100%; box-sizing: border-box; padding: 26px 24px 40px 34px; overflow: hidden; color: {{ink}}; background: {{paper}}; box-shadow: 0 0 0 7px #171523"><div aria-hidden="true" style="position: absolute; inset: 0 auto 0 0; width: 40px; background: linear-gradient(90deg, rgba(30,18,6,.3), rgba(30,18,6,0))"></div>
+<div lang="{{code}}" style="position: relative; font-family: 'Tiro Devanagari Marathi', serif; font-size: {{size}}; line-height: 1.8"><h1 style="margin: 0 0 10px; font-size: 28px; font-weight: 400; line-height: 1.4">{{t.title}}</h1>{{t.a}} <span style="background: {{mark}}; box-shadow: 0 0 0 3px {{mark}}">{{t.b}}</span> {{t.c}}</div><p style="position: absolute; left: 34px; bottom: 10px; margin: 0">Page 1</p></div></div>
+<footer style="display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 10px; padding: 14px 14px 24px; border-top: 1px solid #dccfb9">
+<button type="button" onClick="{{nextLight}}" style="min-height: 52px; border: 1px solid #6b6b68; border-radius: 9999px; background: transparent; color: #171717; font-size: 16px; font-weight: 500; cursor: pointer">Light</button>
+<button type="button" onClick="{{toggle}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer; min-height: 52px; font-size: 18px">{{label}}</button>
+<button type="button" onClick="{{bigger}}" style="min-height: 52px; border: 1px solid #6b6b68; border-radius: 9999px; background: transparent; color: #171717; font-size: 16px; font-weight: 500; cursor: pointer">Text size</button>
+</footer></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { lang: 'en', light: 2, playing: true, size: 21 }; }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  renderVals() {
+    const T = {
+      en: { title: 'The Book Under the Lamp', a: 'There was an old book in Grandfather’s trunk.', b: 'Its pages had yellowed and its binding had come loose.', c: 'Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’', d: 'She read the first sentence, and the lamp in the room grew a little brighter.', e: 'At the second, the window opened by itself. Meera faltered. Then she turned the page.' }
+    };
+    const st = this.state, lang = st.lang;
+    const now = [
+      ['#f7f0e1', '#2b2520', '#f2d98a', '#f3e3ab'], ['#f1e6d2', '#2b2520', '#eacb7c', '#bfdccb'], ['#ebd7b4', '#2e2218', '#ddb45f', '#eebb8a'],
+      ['#cfa873', '#24170d', '#e3be7a', '#5a211b'], ['#23262b', '#d8cbb4', '#5a4a2a', '#212a45']
+    ][st.light];
+    return {
+      t: T[lang], code: lang, paper: now[0], ink: now[1], mark: st.playing ? now[2] : 'transparent', room: now[3], size: st.size + 'px',
+      label: st.playing ? 'Pause' : 'Listen', toggle: () => this.setState({ playing: !st.playing }),
+      nextLight: () => this.setState({ light: (st.light + 1) % 5 }), bigger: () => this.setState({ size: st.size >= 25 ? 19 : st.size + 2 }),
+      
+    };
+  }
+}
+</script>
+</body>
+</html>

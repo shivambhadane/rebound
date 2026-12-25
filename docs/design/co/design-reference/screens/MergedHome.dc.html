@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebound, merged look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Mukta:wght@400;500&family=Tiro+Devanagari+Marathi&display=swap">
+<style>
+@font-face{font-family:"Google Sans";src:url(/_blob/7bb2572dafd1c2f312b4b03084c81e8b) format("woff2");font-weight:400 700;font-display:swap}
+body{margin:0;background:#fbfcf7}
+a{color:inherit}a:hover{color:#1765cc}
+button,a,input{font-family:inherit}
+:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
+@media (max-width:900px){.blocks,.links,.scan,.join{display:none!important}.split,.three,.book{grid-template-columns:minmax(0,1fr)!important}.flow{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+</style>
+</helmet>
+<div style="font-family: 'Google Sans', Mukta, 'Segoe UI', Arial, sans-serif; font-size: 17px; line-height: 1.6; color: #171717; background: #fbfcf7; overflow-x: clip">
+<header style="display: flex; flex-wrap: wrap; min-height: 65px; border-bottom: 1px solid #dcdbd7">
+<a href="#top" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; min-height: 64px; border-right: 1px solid #dcdbd7; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: 24px">Rebound</a>
+<nav class="links" aria-label="Main" style="display: flex"><a href="#how" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; border-right: 1px solid #dcdbd7">How it works</a><a href="#read" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; border-right: 1px solid #dcdbd7">Read</a><a href="#listen" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; border-right: 1px solid #dcdbd7">Listen</a><a href="#remember" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; border-right: 1px solid #dcdbd7">Remember</a></nav>
+<div style="display: flex; align-items: center; margin-left: auto; padding: 0 16px"><a href="MergedAdd.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer">Add your PDF</a></div>
+</header>
+
+<section id="top" style="position: relative; padding: 92px 20px 84px; border-bottom: 1px solid #dcdbd7; text-align: center">
+<div aria-hidden="true" class="blocks" style="position: absolute; left: 0; top: 0; bottom: 0; width: 120px; border-right: 1px solid #dcdbd7"><div style="position: absolute; left: 0; bottom: 120px; width: 120px; height: 100px; background: #ffaf00"></div><div style="position: absolute; left: 0; bottom: 0; width: 120px; height: 120px; background: #ff5228"></div><div style="position: absolute; left: 120px; bottom: 0; width: 60px; height: 60px; background: #ffaf00"></div></div>
+<div aria-hidden="true" class="blocks" style="position: absolute; right: 0; top: 0; bottom: 0; width: 120px; border-left: 1px solid #dcdbd7"><div style="position: absolute; left: 0; bottom: 120px; width: 120px; height: 120px; background: #ff5228; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div><div style="position: absolute; left: 0; bottom: 0; width: 120px; height: 120px; background: #ff5228"></div></div>
+<h1 style="max-width: 11em; margin: 0 auto; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(46px, 6.7vw, 96px); line-height: 1; letter-spacing: -.035em; text-wrap: balance">Your PDFs, finally a book.</h1>
+<p style="max-width: 34em; margin: 26px auto 30px; font-size: 20px; color: #2d2d2b">Not everyone can buy every book. Rebound gives your soft copies real pages, warm light and a storyteller’s voice, so you want to keep reading.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px"><a href="MergedReader.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer">Open the sample story</a><a href="MergedAdd.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 1px solid #8a8a86; border-radius: 9999px; background: #fffffd; color: #171717; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer">Add your own PDF</a></div>
+</section>
+
+<section aria-label="Sample book" style="position: relative; padding: 32px 20px 64px; background: {{ground}}; transition: background 600ms">
+<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden"><sc-for list="{{tiles}}" as="p" hint-placeholder-count="12"><div style="position: absolute; left: {{p.x}}; top: {{p.y}}; width: {{p.w}}; height: {{p.h}}; background: {{p.c}}; transition: background 600ms"></div></sc-for></div>
+<div style="position: relative; display: grid; justify-items: center; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px">
+<div role="group" aria-label="Reading light" style="display: flex; flex-wrap: wrap; justify-content: center; padding: 3px; border-radius: 26px; background: #fffffd">
+<sc-for list="{{lights}}" as="l" hint-placeholder-count="5"><button type="button" onClick="{{l.pick}}" aria-pressed="{{l.on}}" style="display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 9999px; background: {{l.bg}}; color: {{l.fg}}; font-size: 16px; font-weight: 500; cursor: pointer"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; background: {{l.paper}}; box-shadow: 0 0 0 1.5px {{l.ring}}"></span>{{l.name}}</button></sc-for>
+</div>
+
+</div>
+<div class="book" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: 1080px; min-height: 480px; box-shadow: 0 0 0 12px #171523">
+<div class="scan" role="img" aria-label="The same page as a plain PDF" style="display: flex; flex-direction: column; background: #525659"><div aria-hidden="true" style="display: flex; justify-content: space-between; padding: 10px 18px; background: #323639; color: #f1f1f1; font-size: 14px"><span>lamp-story-final(2).pdf</span><span>1 / 214</span><span>67%</span></div><div aria-hidden="true" lang="{{code}}" style="flex: 1; margin: 22px 44px 0; padding: 34px 38px 0; background: #ffffff; color: #3a3a3a; font-family: Arial, sans-serif; font-size: 13px; line-height: 1.45"><div style="margin-bottom: 10px; font-size: 16px; font-weight: 700">{{t.title}}</div>{{t.a}} {{t.b}} {{t.c}}<br><br>{{t.d}} {{t.e}}</div></div>
+<div style="position: relative; padding: 48px clamp(24px, 4.4vw, 60px) 40px; background: {{paper}}; color: {{ink}}; transition: background 600ms, color 600ms">
+<div aria-hidden="true" style="position: absolute; inset: 0 auto 0 0; width: 80px; background: linear-gradient(90deg, rgba(40,24,8,.32), rgba(40,24,8,.07) 45%, rgba(40,24,8,0))"></div>
+<div lang="{{code}}" style="position: relative; font-family: 'Tiro Devanagari Marathi', serif; font-size: 22px; line-height: 1.8"><div style="margin-bottom: 12px; font-size: 31px; line-height: 1.4">{{t.title}}</div>{{t.a}} <span style="background: {{mark}}; box-shadow: 0 0 0 4px {{mark}}">{{t.b}}</span> {{t.c}}<div style="margin-top: 14px">{{t.d}}</div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="how" style="border-bottom: 1px solid #dcdbd7">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; padding: 40px max(40px, calc(50vw - 600px)); padding-inline: clamp(20px, 3vw, 40px); border-bottom: 1px solid #dcdbd7">
+<div><h2 style="margin: 0; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(34px, 3.2vw, 44px); line-height: 1.1; letter-spacing: -.02em">Watch a PDF become a book.</h2><p style="margin: 8px 0 0; color: #2d2d2b">Press the button, or pick any step to see what happens there.</p></div>
+<button type="button" onClick="{{follow}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer; min-width: 180px">{{followLabel}}</button>
+</div>
+<div class="split" style="display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr)">
+<div style="display: grid; align-content: center; padding: 48px clamp(20px, 3vw, 40px)"><div class="flow" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px">
+<button type="button" onClick="{{n0.pick}}" aria-pressed="{{n0.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; min-height: 196px; padding: 22px 10px; border: 3px solid {{n0.line}}; border-radius: 12px; background: #fffffd; color: #171717; text-align: center; cursor: pointer; transition: border-color 200ms">
+<span style="display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 12px; border-radius: 50%; background: #1a73e8; color: #ffffff"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span>
+<span style="font-size: 17px; line-height: 24px; font-weight: 500">You add a PDF</span><span style="margin-top: 4px; font-size: 15px; line-height: 22px; color: #5f6368">A photo works too</span></button>
+<button type="button" onClick="{{n1.pick}}" aria-pressed="{{n1.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; min-height: 196px; padding: 22px 10px; border: 3px solid {{n1.line}}; border-radius: 12px; background: #fffffd; color: #171717; text-align: center; cursor: pointer; transition: border-color 200ms"><div aria-hidden="true" class="join" style="position: absolute; right: calc(100% + 2px); top: 46px; width: 24px; height: 2px; background: #6b6b68"><div style="position: absolute; right: 6px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #ffaf00; opacity: {{n1.dot}}; transition: opacity 200ms"></div></div>
+<span style="display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 12px; border-radius: 50%; background: #d93025; color: #ffffff"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"></path></svg></span>
+<span style="font-size: 17px; line-height: 24px; font-weight: 500">Sarvam reads it</span><span style="margin-top: 4px; font-size: 15px; line-height: 22px; color: #5f6368">Line by line, in order</span></button>
+<button type="button" onClick="{{n2.pick}}" aria-pressed="{{n2.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; min-height: 196px; padding: 22px 10px; border: 3px solid {{n2.line}}; border-radius: 12px; background: #fffffd; color: #171717; text-align: center; cursor: pointer; transition: border-color 200ms"><div aria-hidden="true" class="join" style="position: absolute; right: calc(100% + 2px); top: 46px; width: 24px; height: 2px; background: #6b6b68"><div style="position: absolute; right: 6px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #ffaf00; opacity: {{n2.dot}}; transition: opacity 200ms"></div></div>
+<span style="display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 12px; border-radius: 50%; background: #ffaf00; color: #171717"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"></path></svg></span>
+<span style="font-size: 17px; line-height: 24px; font-weight: 500">It becomes a book</span><span style="margin-top: 4px; font-size: 15px; line-height: 22px; color: #5f6368">Clean type, real pages</span></button>
+<button type="button" onClick="{{n3.pick}}" aria-pressed="{{n3.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; min-height: 196px; padding: 22px 10px; border: 3px solid {{n3.line}}; border-radius: 12px; background: #fffffd; color: #171717; text-align: center; cursor: pointer; transition: border-color 200ms"><div aria-hidden="true" class="join" style="position: absolute; right: calc(100% + 2px); top: 46px; width: 24px; height: 2px; background: #6b6b68"><div style="position: absolute; right: 6px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #ffaf00; opacity: {{n3.dot}}; transition: opacity 200ms"></div></div>
+<span style="display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 12px; border-radius: 50%; background: #00734c; color: #ffffff"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10zM16 9c1.5 1.7 1.5 4.3 0 6M19 6.5c3 3 3 8 0 11"></path></svg></span>
+<span style="font-size: 17px; line-height: 24px; font-weight: 500">It tells the story</span><span style="margin-top: 4px; font-size: 15px; line-height: 22px; color: #5f6368">A voice that follows the mood</span></button>
+</div></div>
+<div style="display: grid; gap: 14px; align-content: center; min-height: 400px; box-sizing: border-box; padding: 40px clamp(20px, 3vw, 40px); background: #f6f5f1; border-left: 1px solid #dcdbd7">
+<div lang="{{code}}" style="min-height: 214px; box-sizing: border-box; padding: 26px 30px; background: {{pv.bg}}; color: {{pv.ink}}; font-family: 'Tiro Devanagari Marathi', serif; font-size: {{pv.size}}; line-height: 1.75; transform: {{pv.turn}}; filter: {{pv.blur}}; transition: background 400ms, transform 400ms">{{t.a}} <span style="background: {{pv.mark}}; box-shadow: 0 0 0 4px {{pv.mark}}">{{t.b}}</span> {{t.d}}</div>
+<p role="status" style="margin: 0; min-height: 54px; color: #2d2d2b">{{pv.note}}</p>
+</div>
+</div>
+</section>
+
+<section id="read" class="split" style="display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); border-bottom: 1px solid #dcdbd7">
+<div style="padding: 56px clamp(20px, 3vw, 40px)"><h2 style="margin: 0 0 14px; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(34px, 3.2vw, 44px); line-height: 1.1; letter-spacing: -.02em">Tap the word that stopped you.</h2><p style="max-width: 26em; margin: 0; color: #2d2d2b">See what it means in that sentence, in your language. Tap a whole paragraph to explain it, shorten it or translate it. You never leave the page.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); border-left: 1px solid #dcdbd7">
+<div style="display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: 40px"><p style="margin: 0; font-family: 'Tiro Devanagari Marathi', serif; font-size: 27px; line-height: 1.6">The window opened by itself. Meera <span style="background: #ffaf00; box-shadow: 0 0 0 4px #ffaf00">faltered.</span> Then she turned the page.</p><div style="padding: 20px; border: 1px solid #dcdbd7; border-radius: 16px; background: #fffffd"><p style="margin: 0; font-size: 19px; font-weight: 500">faltered means “hesitated, lost her nerve for a moment”</p><p style="margin: 6px 0 0; color: #2d2d2b">The window opened by itself, so Meera paused in surprise.</p></div></div>
+<div style="display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: 40px; border-left: 1px solid #dcdbd7"><p style="margin: 0; font-family: 'Tiro Devanagari Marathi', serif; font-size: 27px; line-height: 1.6"><span style="background: #90e9cb; box-shadow: 0 0 0 4px #90e9cb">She read the first sentence, and the lamp in the room grew a little brighter.</span></p><div style="padding: 20px; border: 1px solid #dcdbd7; border-radius: 16px; background: #fffffd"><p style="margin: 0; font-size: 19px; font-weight: 500">In simple words</p><p style="margin: 6px 0 0; color: #2d2d2b">When Meera starts reading aloud, the lamp glows more. The book seems to be listening.</p></div></div>
+</div>
+</section>
+
+<section id="listen" style="background: #171523; color: #fbfcf7">
+<div style="padding: 72px clamp(20px, 3vw, 40px) 40px; border-bottom: 1px solid #2b2a39"><h2 style="margin: 0; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(46px, 6.7vw, 96px); line-height: 1; letter-spacing: -.035em">Now close your eyes.</h2></div>
+<div class="three" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+<div style="padding: 40px"><p style="margin: 0; color: #dfdeec">A storyteller reads the page aloud, with a voice that follows the mood of the scene. Ask a question any time. Rebound answers without giving away what comes next, then carries on.</p><p style="margin: 20px 0 28px; color: #dfdeec">Every feature works by voice, keyboard and screen reader, so the same book works for people who can’t see the page.</p><a href="MergedListen.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 1px solid #8a8a86; border-radius: 9999px; background: #fffffd; color: #171717; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer">See eyes-free mode</a></div>
+<div style="padding: 40px; border-left: 1px solid #2b2a39; font-size: 23px; line-height: 1.5"><p style="margin: 0 0 18px; color: #ffaf00">“Who is Meera?”</p><p style="margin: 0">“Meera is Grandfather’s granddaughter. She found this book in his trunk.”</p></div>
+<div style="padding: 40px; border-left: 1px solid #2b2a39; font-size: 23px; line-height: 1.5"><p style="margin: 0 0 18px; color: #ffaf00">“Is the house haunted?”</p><p style="margin: 0">“The story hasn’t told us yet. Shall we keep reading and find out?”</p></div>
+</div>
+</section>
+
+<section id="remember" class="split" style="display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); border-bottom: 1px solid #dcdbd7">
+<div style="font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(22px, 2vw, 28px); font-weight: 400; line-height: 1.3"><p style="margin: 0; padding: 32px 40px; border-bottom: 1px solid #dcdbd7">Where did Meera find the book?</p><p style="margin: 0; padding: 32px 40px; border-bottom: 1px solid #dcdbd7">What was written inside it in pencil?</p><p style="margin: 0; padding: 32px 40px">What changed when she read aloud?</p></div>
+<div style="padding: 40px; border-left: 1px solid #dcdbd7; background: #90e9cb"><h2 style="margin: 0 0 14px; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(34px, 3.2vw, 44px); line-height: 1.1; letter-spacing: -.02em">Keep the story with you.</h2><p style="margin: 0">Answer three short questions at the end, aloud or in writing. Your highlights and notes stay in one place, ready for next time.</p></div>
+</section>
+
+<section style="padding: 110px 20px; text-align: center"><h2 style="margin: 0 0 30px; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: clamp(36px, 3.9vw, 56px); line-height: 1.07; letter-spacing: -.025em">Which PDF will you finally finish?</h2><a href="MergedReader.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer">Open the sample story</a><p style="margin: 14px 0 0; color: #5f6368">No account needed.</p></section>
+<footer style="border-top: 1px solid #dcdbd7"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; padding: 28px clamp(20px, 3vw, 40px); font-size: 15px; color: #5f6368"><p style="margin: 0">Built by Shivam Bhadane for the Sarvam Year-End Hackathon.</p><p style="margin: 0">Your books stay in your browser. Pages and voice are sent to Sarvam for processing.</p></div>
+<div aria-hidden="true"><div style="height: 44px; background: #f58718"></div><div style="height: 44px; background: #f55c3a"></div><div style="height: 44px; background: #dc2312"></div><div style="height: 44px; background: #bf132d"></div></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3666}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { light: 'lamp', lang: 'en', step: 3, running: false }; }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  run(n) {
+    clearTimeout(this.timer);
+    this.setState({ step: n, running: n < 3 });
+    if (n < 3) this.timer = setTimeout(() => this.run(n + 1), 1700);
+  }
+  renderVals() {
+    const L = {
+      morning: { name: 'Morning window', paper: '#f7f0e1', ink: '#2b2520', mark: '#f2d98a', tone: ['#ffc803', '#ffaf00', '#ffda4e'] },
+      shade: { name: 'Afternoon shade', paper: '#f1e6d2', ink: '#2b2520', mark: '#eacb7c', tone: ['#90e9cb', '#3db77c', '#00734c'] },
+      lamp: { name: 'Evening lamp', paper: '#ebd7b4', ink: '#2e2218', mark: '#ddb45f', tone: ['#fb6a17', '#ff5228', '#f58718'] },
+      candle: { name: 'Candle', paper: '#cfa873', ink: '#24170d', mark: '#e3be7a', tone: ['#bf132d', '#dc2312', '#f55c3a'] },
+      moon: { name: 'Moonlight', paper: '#23262b', ink: '#d8cbb4', mark: '#5a4a2a', tone: ['#212030', '#037ce4', '#2b2a39'] }
+    };
+    const T = {
+      en: { title: 'The Book Under the Lamp', a: 'There was an old book in Grandfather’s trunk.', b: 'Its pages had yellowed and its binding had come loose.', c: 'Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’', d: 'She read the first sentence, and the lamp in the room grew a little brighter.', e: 'At the second, the window opened by itself. Meera faltered. Then she turned the page.' }
+    };
+    const field = (t, seed, cols, rows, clear) => {
+      let q = seed; const out = [], rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+      for (let i = 0; i < 5; i++) rnd();
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const edge = Math.min(x, cols - 1 - x), a = rnd(), b = rnd();
+        if (a < (edge < 1 ? 0.6 : edge < 2 ? 0.42 : edge < 3 ? 0.24 : clear ? 0 : 0.07)) out.push({
+          x: (x * 100 / cols) + '%', y: (y * 100 / rows) + '%', w: (100 / cols + 0.05) + '%', h: (100 / rows + 0.1) + '%', c: b < 0.62 ? t[1] : t[2]
+        });
+      }
+      return out;
+    };
+    const st = this.state, now = L[st.light], lang = st.lang;
+    const colors = ['#1a73e8', '#d93025', '#ffaf00', '#00734c'];
+    const node = (i) => ({
+      on: i === st.step, line: i === st.step ? colors[i] : '#e8eaed', dot: st.running && i === st.step + 1 ? 1 : 0,
+      pick: () => { clearTimeout(this.timer); this.setState({ step: i, running: false }); }
+    });
+    const pv = [
+      { bg: '#ffffff', ink: '#3a3a3a', size: '13px', turn: 'none', blur: 'none', mark: 'transparent', note: 'A plain PDF: small text, bright white and tiring to read.' },
+      { bg: '#fffffd', ink: '#171717', size: '18px', turn: 'none', blur: 'none', mark: 'transparent', note: 'Sarvam finds every line and puts them in reading order.' },
+      { bg: '#ebd7b4', ink: '#2e2218', size: '21px', turn: 'none', blur: 'none', mark: 'transparent', note: 'The text is set in a clear book face, on warm paper.' },
+      { bg: '#ebd7b4', ink: '#2e2218', size: '21px', turn: 'none', blur: 'none', mark: '#ffaf00', note: 'The storyteller reads, and the line being spoken lights up.' }
+    ][st.step];
+    return {
+      t: T[lang], code: lang, pv, n0: node(0), n1: node(1), n2: node(2), n3: node(3),
+      followLabel: st.running ? 'Following…' : 'Follow a page',
+      follow: () => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.setState({ step: 3, running: false });
+        else this.run(0);
+      },
+      ground: now.tone[0], tiles: field(now.tone, 7, 20, 8, false), paper: now.paper, ink: now.ink, mark: now.mark,
+      lights: Object.keys(L).map((k) => ({
+        name: L[k].name, paper: L[k].paper, on: k === st.light, bg: k === st.light ? '#1a73e8' : 'transparent',
+        fg: k === st.light ? '#ffffff' : '#171717', ring: k === st.light ? '#ffffff' : '#6b6b68', pick: () => this.setState({ light: k })
+      })),
+      
+    };
+  }
+}
+</script>
+</body>
+</html>

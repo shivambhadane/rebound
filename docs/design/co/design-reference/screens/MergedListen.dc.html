@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eyes-free mode, merged look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Mukta:wght@400;500&family=Tiro+Devanagari+Marathi&display=swap">
+<style>
+@font-face{font-family:"Google Sans";src:url(/_blob/7bb2572dafd1c2f312b4b03084c81e8b) format("woff2");font-weight:400 700;font-display:swap}
+body{margin:0;background:#fbfcf7}
+a{color:inherit}a:hover{color:#1765cc}
+button,a,input{font-family:inherit}
+:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Google Sans', Mukta, 'Segoe UI', Arial, sans-serif; font-size: 18px; line-height: 1.45; color: #fbfcf7; background: #171523">
+<header style="display: flex; align-items: center; justify-content: space-between; min-height: 64px; border-bottom: 1px solid #34324a"><a href="MergedPhone.dc.html" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; min-height: 64px; padding: 0 18px; border-right: 1px solid #34324a; color: #fbfcf7">Show the page</a><div style="padding-right: 14px"></div></header>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 0 24px"><p lang="{{code}}" style="margin: 0; font-family: 'Tiro Devanagari Marathi', serif; font-size: 25px; line-height: 1.55; color: #ffaf00">{{t.ask}}</p><p lang="{{code}}" style="margin: 0; font-family: 'Tiro Devanagari Marathi', serif; font-size: 25px; line-height: 1.55">{{t.answer}}</p><p style="margin: 0; color: #dfdeec">Page 2. The story will continue from <span lang="{{code}}">{{t.from}}</span></p></div>
+<div style="display: grid; gap: 12px; padding: 0 14px 24px"><button type="button" style="min-height: 236px; border: 0; border-radius: 16px; background: #ffaf00; color: #171717; cursor: pointer"><span style="display: block; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: 42px; line-height: 1.05; letter-spacing: -.02em">Hold to speak</span><span style="display: block; margin-top: 10px; font-size: 18px">Ask a question, or say “next page”</span></button><button type="button" style="min-height: 88px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 24px; font-weight: 500; cursor: pointer">Continue the story</button></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { lang: 'en' }; }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  renderVals() {
+    const lang = this.state.lang;
+    const T = {
+      en: { ask: '“Who is Meera?”', answer: '“Meera is Grandfather’s granddaughter. She found this book in his trunk.”', from: '“Meera faltered.”' }
+    };
+    return { t: T[lang], code: lang,
+      
+    };
+  }
+}
+</script>
+</body>
+</html>

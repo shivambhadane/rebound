@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader, merged look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Mukta:wght@400;500&family=Tiro+Devanagari+Marathi&display=swap">
+<style>
+@font-face{font-family:"Google Sans";src:url(/_blob/7bb2572dafd1c2f312b4b03084c81e8b) format("woff2");font-weight:400 700;font-display:swap}
+body{margin:0;background:#fbfcf7}
+a{color:inherit}a:hover{color:#1765cc}
+button,a,input{font-family:inherit}
+:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
+@keyframes turnon{from{transform:rotateY(0deg)}to{transform:rotateY(-180deg)}}
+@keyframes turnback{from{transform:rotateY(-180deg)}to{transform:rotateY(0deg)}}
+@keyframes pageshade{0%,100%{opacity:0}50%{opacity:1}}
+@media (max-width:1000px){.desk{grid-template-columns:minmax(0,1fr)!important}}
+@media (max-width:820px){.book{grid-template-columns:minmax(0,1fr)!important}.right{display:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; font-family: 'Google Sans', Mukta, 'Segoe UI', Arial, sans-serif; font-size: 17px; line-height: 1.5; color: {{ui.ink}}; background: {{ui.bg}}; transition: background 600ms, color 600ms">
+<header style="display: flex; flex-wrap: wrap; min-height: 64px; border-bottom: 1px solid {{ui.line}}">
+<a href="MergedHome.dc.html" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; min-height: 64px; border-right: 1px solid {{ui.line}}; font-family: 'Host Grotesk', Mukta, 'Helvetica Neue', Arial, sans-serif; font-weight: 500; font-size: 24px">Rebound</a>
+<p lang="{{code}}" style="display: flex; align-items: center; margin: 0; padding: 0 20px; font-family: 'Tiro Devanagari Marathi', serif; font-size: 20px">{{title}}</p>
+<a href="MergedListen.dc.html" style="display: inline-flex; align-items: center; padding: 0 20px; white-space: nowrap; text-decoration: none; font-weight: 500; min-height: 64px; margin-left: auto; border-left: 1px solid {{ui.line}}">Eyes-free mode</a>
+</header>
+<main class="desk" style="display: grid; grid-template-columns: minmax(0, 1fr) 360px">
+<div style="position: relative; display: grid; place-items: center; padding: 36px clamp(12px, 2.6vw, 38px); background: {{ui.room}}; transition: background 600ms">
+<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden"><sc-for list="{{tiles}}" as="p" hint-placeholder-count="12"><div style="position: absolute; left: {{p.x}}; top: {{p.y}}; width: {{p.w}}; height: {{p.h}}; background: {{p.c}}; transition: background 600ms"></div></sc-for></div>
+<div style="position: relative; width: 100%; max-width: 1040px; box-sizing: border-box; padding: 11px; background: #171523">
+<div class="book" style="position: relative; perspective: 2600px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 610px; color: {{ink}}; background: {{paper}}; transition: background 800ms, color 800ms">
+
+<div style="position: relative; padding: 52px clamp(24px, 3.4vw, 50px) 64px">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 0 auto; width: 84px; background: linear-gradient(270deg, rgba(30,18,6,.32), rgba(30,18,6,.07) 48%, rgba(30,18,6,0))"></div>
+<div lang="{{code}}" style="position: relative; font-family: 'Tiro Devanagari Marathi', serif; font-size: {{size}}; line-height: 1.9">
+<sc-if value="{{first}}" hint-placeholder-val="{{true}}"><h1 style="margin: 0 0 18px; font-size: 1.45em; font-weight: 400; line-height: 1.4">{{title}}</h1></sc-if>
+<sc-for list="{{left}}" as="s" hint-placeholder-count="4"><span onClick="{{s.pick}}" style="background: {{s.bg}}; box-shadow: 0 0 0 4px {{s.halo}}; transition: background 250ms; cursor: pointer">{{s.text}}</span> </sc-for>
+</div>
+<p style="position: absolute; left: clamp(24px, 3.4vw, 50px); bottom: 20px; margin: 0; font-size: 16px">{{leftNo}}</p>
+</div>
+
+<div class="right" style="position: relative; padding: 52px clamp(24px, 3.4vw, 50px) 64px">
+<div aria-hidden="true" style="position: absolute; inset: 0 auto 0 0; width: 84px; background: linear-gradient(90deg, rgba(30,18,6,.32), rgba(30,18,6,.07) 48%, rgba(30,18,6,0))"></div>
+<div lang="{{code}}" style="position: relative; font-family: 'Tiro Devanagari Marathi', serif; font-size: {{size}}; line-height: 1.9">
+<sc-for list="{{right}}" as="s" hint-placeholder-count="4"><span onClick="{{s.pick}}" style="background: {{s.bg}}; box-shadow: 0 0 0 4px {{s.halo}}; transition: background 250ms; cursor: pointer">{{s.text}}<sc-if value="{{s.word}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{toggleNote}}" style="padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1; text-decoration: underline 3px #1a73e8; text-underline-offset: 7px; cursor: pointer">{{s.word}}</button></sc-if></span> </sc-for>
+</div>
+<p style="position: absolute; right: clamp(24px, 3.4vw, 50px); bottom: 20px; margin: 0; font-size: 16px">{{rightNo}}</p>
+</div>
+<sc-if value="{{turning}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position: absolute; z-index: 2; top: 0; bottom: 0; left: 50%; width: 50%; transform-origin: 0 50%; transform-style: preserve-3d; transform: {{leafEnd}}; animation: {{leafAnim}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; padding: 52px clamp(24px, 3.4vw, 50px) 64px; background: {{paper}}; backface-visibility: hidden">
+<div style="position: absolute; inset: 0 auto 0 0; width: 84px; background: linear-gradient(90deg, rgba(30,18,6,.32), rgba(30,18,6,.07) 48%, rgba(30,18,6,0))"></div>
+<div lang="{{code}}" style="position: relative; font-family: 'Tiro Devanagari Marathi', serif; font-size: {{size}}; line-height: 1.9"><sc-for list="{{leafFront}}" as="s" hint-placeholder-count="4"><span style="background: {{s.bg}}">{{s.full}}</span> </sc-for></div>
+<div style="position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, rgba(30,18,6,.12), rgba(30,18,6,.42)); animation: pageshade 1000ms ease-in-out"></div>
+</div>
+<div style="position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; padding: 52px clamp(24px, 3.4vw, 50px) 64px; background: {{paper}}; transform: rotateY(180deg); backface-visibility: hidden">
+<div style="position: absolute; inset: 0 0 0 auto; width: 84px; background: linear-gradient(270deg, rgba(30,18,6,.32), rgba(30,18,6,.07) 48%, rgba(30,18,6,0))"></div>
+<div lang="{{code}}" style="position: relative; font-family: 'Tiro Devanagari Marathi', serif; font-size: {{size}}; line-height: 1.9"><sc-for list="{{leafBack}}" as="s" hint-placeholder-count="4"><span style="background: {{s.bg}}">{{s.full}}</span> </sc-for></div>
+<div style="position: absolute; inset: 0; opacity: 0; background: linear-gradient(270deg, rgba(30,18,6,.12), rgba(30,18,6,.42)); animation: pageshade 1000ms ease-in-out"></div>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+<aside aria-label="Help with this page" style="display: flex; flex-direction: column; gap: 18px; padding: 24px 20px; border-left: 1px solid {{ui.line}}">
+<div role="group" aria-label="What to show" style="display: flex; padding: 3px; border-radius: 9999px; background: {{ui.line}}"><sc-for list="{{tabs}}" as="b" hint-placeholder-count="3"><button type="button" onClick="{{b.pick}}" aria-pressed="{{b.on}}" style="flex: 1 1 auto; min-height: 44px; padding: 0 12px; border: 0; border-radius: 9999px; background: {{b.bg}}; color: {{b.fg}}; font-size: 16px; font-weight: 500; cursor: pointer">{{b.name}}</button></sc-for></div>
+<sc-if value="{{isWord}}" hint-placeholder-val="{{true}}"><div style="padding: 22px; border: 1px solid {{ui.line}}; border-radius: 16px; background: {{ui.card}}"><p lang="{{code}}" style="margin: 0; font-family: 'Tiro Devanagari Marathi', serif; font-size: 32px; line-height: 1.4">{{word}}</p><p style="margin: 8px 0 0; font-size: 19px; font-weight: 500">{{meaning}}</p><p style="margin: 10px 0 0; color: {{ui.soft}}">{{because}}</p></div><p style="margin: 0; color: {{ui.soft}}">Tap any underlined word to see what it means here.</p></sc-if>
+<sc-if value="{{noWord}}" hint-placeholder-val="{{false}}"><p style="margin: 0; color: {{ui.soft}}">Tap a word in the book to see what it means here.</p></sc-if>
+<sc-if value="{{isPage}}" hint-placeholder-val="{{false}}"><div style="padding: 22px; border: 1px solid {{ui.line}}; border-radius: 16px; background: {{ui.card}}"><p lang="{{code}}" style="margin: 0">{{short}}</p></div></sc-if>
+<sc-if value="{{isMarks}}" hint-placeholder-val="{{false}}"><sc-for list="{{saved}}" as="m" hint-placeholder-count="1"><button type="button" onClick="{{m.open}}" style="padding: 22px; border: 1px solid {{ui.line}}; border-radius: 16px; background: {{ui.card}}; color: {{ui.ink}}; text-align: left; cursor: pointer"><span lang="{{code}}" style="display: block; font-family: 'Tiro Devanagari Marathi', serif; font-size: 19px; line-height: 1.6">{{m.text}}</span><span style="display: block; margin-top: 8px; font-size: 15px; color: {{ui.soft}}">{{m.place}}</span></button></sc-for></sc-if>
+<sc-if value="{{noMarks}}" hint-placeholder-val="{{false}}"><p style="margin: 0; color: {{ui.soft}}">Lines you highlight will wait for you here.</p></sc-if>
+<button type="button" onClick="{{toggleMark}}" style="min-height: 48px; padding: 0 20px; border: 1px solid {{ui.soft}}; border-radius: 9999px; background: transparent; color: {{ui.ink}}; font-size: 16px; font-weight: 500; cursor: pointer; margin-top: auto">{{markLabel}}</button>
+</aside>
+</main>
+<footer style="border-top: 1px solid {{ui.line}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid {{ui.line}}">
+<button type="button" onClick="{{back}}" style="min-height: 48px; padding: 0 20px; border: 1px solid {{ui.soft}}; border-radius: 9999px; background: transparent; color: {{ui.ink}}; font-size: 16px; font-weight: 500; cursor: pointer">Previous page</button>
+<button type="button" onClick="{{listen}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: #1a73e8; color: #ffffff; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer; min-width: 130px">{{listenLabel}}</button>
+<div role="group" aria-label="Sentences on these pages" style="display: flex; flex: 0 1 460px; min-width: 260px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="8"><button type="button" onClick="{{s.pick}}" aria-label="{{s.label}}" aria-pressed="{{s.now}}" style="flex: 1; display: flex; align-items: center; min-height: 48px; padding: 0 3px; border: 0; background: none; cursor: pointer"><span style="display: block; width: 100%; height: {{s.h}}; border-radius: 9999px; background: {{s.c}}; transition: background 200ms, height 200ms"></span></button></sc-for></div>
+<button type="button" onClick="{{forward}}" style="min-height: 48px; padding: 0 20px; border: 1px solid {{ui.soft}}; border-radius: 9999px; background: transparent; color: {{ui.ink}}; font-size: 16px; font-weight: 500; cursor: pointer">Next page</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; padding: 10px 20px">
+<div role="group" aria-label="Reading light" style="display: flex; flex-wrap: wrap; justify-content: center"><sc-for list="{{lights}}" as="l" hint-placeholder-count="5"><button type="button" onClick="{{l.pick}}" aria-pressed="{{l.on}}" style="display: inline-flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 9999px; background: {{l.bg}}; color: {{l.fg}}; font-size: 16px; font-weight: 500; cursor: pointer"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; background: {{l.paper}}; box-shadow: 0 0 0 1.5px {{l.ring}}"></span>{{l.name}}</button></sc-for></div>
+<div style="display: flex; gap: 8px"><button type="button" onClick="{{smaller}}" aria-label="Smaller text" style="display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid {{ui.soft}}; border-radius: 50%; background: transparent; color: {{ui.ink}}; font-size: 17px; font-weight: 500; cursor: pointer">A−</button><button type="button" onClick="{{larger}}" aria-label="Larger text" style="display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid {{ui.soft}}; border-radius: 50%; background: transparent; color: {{ui.ink}}; font-size: 17px; font-weight: 500; cursor: pointer">A+</button></div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { light: 'lamp', tab: 'word', spread: 0, note: true, at: 1, playing: false, size: 25, lang: 'en', turn: null, marks: { '0-3': true } }; }
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.turnTimer); }
+  stop() { clearInterval(this.timer); }
+  renderVals() {
+    const L = {
+      morning: { name: 'Morning window', paper: '#f7f0e1', ink: '#2b2520', mark: '#f2d98a', pen: '#b9cf95', glow: 'radial-gradient(ellipse 70% 90% at 12% 20%, #4d7a66, #12352b 72%)' },
+      shade: { name: 'Afternoon shade', paper: '#f1e6d2', ink: '#2b2520', mark: '#eacb7c', pen: '#b4c98c', glow: 'radial-gradient(ellipse 90% 90% at 50% 40%, #265244, #12352b 78%)' },
+      lamp: { name: 'Evening lamp', paper: '#ebd7b4', ink: '#2e2218', mark: '#ddb45f', pen: '#a9c07c', glow: 'radial-gradient(ellipse 62% 80% at 76% 30%, #6b6a37, #12352b 74%)' },
+      candle: { name: 'Candle', paper: '#cfa873', ink: '#24170d', mark: '#e3be7a', pen: '#a3ad5f', glow: 'radial-gradient(ellipse 46% 64% at 62% 60%, #7a5520, #0c261f 74%)' },
+      moon: { name: 'Moonlight', paper: '#23262b', ink: '#d8cbb4', mark: '#5a4a2a', pen: '#35503f', glow: 'radial-gradient(ellipse 60% 80% at 24% 18%, #2b4654, #0a1f1c 74%)' }
+    };
+    const english = [
+      [['There was an old book in Grandfather’s trunk.', 'Its pages had yellowed and its binding had come loose.', 'Meera opened it gently.', 'Inside, someone had written in pencil, ‘Read this book aloud.’'],
+       ['She read the first sentence, and the lamp in the room grew a little brighter.', 'At the second, the window opened by itself.', 'Meera |faltered.', 'Then she turned the page.']],
+      [['The next page held only one line.', '‘Don’t be afraid, I am right here.’', 'Meera knew that handwriting.', 'It was Grandfather’s.'],
+       ['Outside, it began to rain.', 'She held the book to her chest, then started again from the very first page.', 'This time, she was not alone.']]
+    ];
+    const shorts = [
+      'In short: Meera finds Grandfather’s old book and reads it aloud, as the note inside asks. The lamp brightens, the window opens by itself, and she reads on.',
+      'In short: Grandfather left Meera a message telling her not to be afraid. As the rain falls, she begins the book again and no longer feels alone.'
+    ];
+    const st = this.state, now = L[st.light], book = english, pages = book[st.spread];
+    const next = st.turn ? st.turn.to : st.spread, lo = Math.min(st.spread, next), hi = Math.max(st.spread, next), onward = next > st.spread;
+    const row = (n, offset) => (t, i) => {
+      const parts = t.split('|'), id = i + offset;
+      const lit = n === st.spread && id === st.at ? now.mark : 'transparent';
+      const stroke = 'linear-gradient(transparent 8%, ' + now.pen + ' 8%, ' + now.pen + ' 92%, transparent 92%), ';
+      return {
+        text: parts[0], word: parts.length > 1 ? parts[1] : '', full: parts.join(''),
+        halo: lit, bg: st.marks[n + '-' + id] ? stroke + lit : lit,
+        pick: () => { if (!st.turn) this.setState({ at: id }); }
+      };
+    };
+    const field = (t, seed, cols, rows, clear) => {
+      let q = seed; const out = [], rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+      for (let i = 0; i < 5; i++) rnd();
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const edge = Math.min(x, cols - 1 - x), a = rnd(), b = rnd();
+        if (a < (edge < 1 ? 0.6 : edge < 2 ? 0.42 : edge < 3 ? 0.24 : clear ? 0 : 0.07)) out.push({
+          x: (x * 100 / cols) + '%', y: (y * 100 / rows) + '%', w: (100 / cols + 0.05) + '%', h: (100 / rows + 0.1) + '%', c: b < 0.62 ? t[1] : t[2]
+        });
+      }
+      return out;
+    };
+    const ui = {
+      morning: { bg: '#f8f4e8', ink: '#171717', soft: '#4b4a45', line: '#d9d3c0', card: '#fffdf5', track: '#d9d3c0', room: '#f3e3ab', tone: ['', '#f7cf5a', '#fbe08a'] },
+      shade: { bg: '#f3f3ea', ink: '#171717', soft: '#4b4a45', line: '#d3d6c8', card: '#fbfaf2', track: '#d3d6c8', room: '#bfdccb', tone: ['', '#8fc7a8', '#5fa886'] },
+      lamp: { bg: '#f7efe2', ink: '#171717', soft: '#4d463c', line: '#dccfb9', card: '#fdf8ee', track: '#dccfb9', room: '#eebb8a', tone: ['', '#ee9a5c', '#f2ac3f'] },
+      candle: { bg: '#251613', ink: '#fbeedd', soft: '#dcc7b3', line: '#4a302a', card: '#32201b', track: '#5b3f36', room: '#5a211b', tone: ['', '#8a2a1f', '#a8431f'] },
+      moon: { bg: '#171523', ink: '#fbfcf7', soft: '#cfcedd', line: '#34324a', card: '#212030', track: '#45435c', room: '#171523', tone: ['', '#212a45', '#1d4168'] }
+    }[st.light];
+    const saved = Object.keys(st.marks).filter((k) => st.marks[k]).sort().map((k) => {
+      const n = Number(k.split('-')[0]), id = Number(k.split('-')[1]), all = book[n][0].concat(book[n][1]);
+      return {
+        text: all[id].split('|').join(''), place: 'Page ' + (n * 2 + (id < book[n][0].length ? 1 : 2)),
+        open: () => { if (n === st.spread) this.setState({ at: id }); else go(n); }
+      };
+    });
+    const markKey = st.spread + '-' + Math.max(st.at, 0);
+    const go = (n) => {
+      if (st.turn || n === st.spread) return;
+      this.stop();
+      const rest = { spread: n, turn: null, at: -1, playing: false, note: false };
+      if (window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 820px)').matches) { this.setState(rest); return; }
+      this.setState({ turn: { to: n }, at: -1, playing: false, note: false });
+      clearTimeout(this.turnTimer);
+      this.turnTimer = setTimeout(() => this.setState(rest), 1000);
+    };
+    return {
+      glow: now.glow, paper: now.paper, ink: now.ink, size: st.size + 'px',
+      first: lo === 0, note: st.note, showNote: st.note && st.spread === 0 && !st.turn,
+      left: book[lo][0].map(row(lo, 0)), right: book[hi][1].map(row(hi, book[hi][0].length)),
+      leftNo: String(lo * 2 + 1), rightNo: String(hi * 2 + 2),
+      turning: !!st.turn, leafFront: book[lo][1].map(row(lo, book[lo][0].length)), leafBack: book[hi][0].map(row(hi, 0)),
+      leafEnd: onward ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+      leafAnim: (onward ? 'turnon' : 'turnback') + ' 1000ms cubic-bezier(.45,.05,.3,1) both',
+      code: st.lang, title: 'The Book Under the Lamp',
+      word: 'faltered', meaning: 'hesitated, lost her nerve for a moment',
+      because: 'The window opened by itself, so Meera paused in surprise.',
+      listenLabel: st.playing ? 'Pause' : 'Listen',
+      toggleNote: () => this.setState({ tab: 'word' }),
+      short: shorts[st.spread],
+      markLabel: st.at >= 0 && st.marks[markKey] ? 'Remove highlight' : 'Highlight line',
+      toggleMark: () => {
+        if (st.turn) return;
+        this.setState({ tab: 'marks', at: Math.max(st.at, 0), marks: Object.assign({}, st.marks, { [markKey]: st.at < 0 || !st.marks[markKey] }) });
+      },
+      smaller: () => this.setState({ size: Math.max(20, st.size - 2) }),
+      larger: () => this.setState({ size: Math.min(34, st.size + 2) }),
+      back: () => go(0), forward: () => go(1),
+      listen: () => {
+        if (st.turn) return;
+        if (st.playing) { this.stop(); this.setState({ playing: false }); return; }
+        const total = pages[0].length + pages[1].length;
+        this.setState({ playing: true, at: st.at < 0 || st.at >= total - 1 ? 0 : st.at });
+        this.stop();
+        this.timer = setInterval(() => {
+          if (this.state.at >= total - 1) { this.stop(); this.setState({ playing: false, at: -1 }); }
+          else this.setState({ at: this.state.at + 1 });
+        }, 2600);
+      },
+      lights: Object.keys(L).map((k) => ({
+        name: L[k].name, paper: L[k].paper, on: k === st.light, bg: k === st.light ? '#1a73e8' : 'transparent',
+        fg: k === st.light ? '#ffffff' : ui.ink, ring: k === st.light ? '#ffffff' : '#8a8a86', pick: () => this.setState({ light: k })
+      })),
+      ui, tiles: field(ui.tone, 11, 15, 9, true),
+      tabs: [['word', 'Word'], ['page', 'This page'], ['marks', 'Highlights']].map(([k, name]) => ({
+        name, on: k === st.tab, bg: k === st.tab ? '#1a73e8' : 'transparent', fg: k === st.tab ? '#ffffff' : ui.ink, pick: () => this.setState({ tab: k })
+      })),
+      isWord: st.tab === 'word' && st.spread === 0, noWord: st.tab === 'word' && st.spread !== 0, isPage: st.tab === 'page',
+      isMarks: st.tab === 'marks' && saved.length > 0, noMarks: st.tab === 'marks' && saved.length === 0, saved,
+      steps: pages[0].concat(pages[1]).map((t, i) => ({
+        label: 'Sentence ' + (i + 1), now: i === st.at, c: i === st.at ? '#ffaf00' : i < st.at ? '#1a73e8' : ui.track, h: i === st.at ? '12px' : '6px',
+        pick: () => { if (!st.turn) this.setState({ at: i }); }
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>
