@@ -52,11 +52,54 @@ def test_unsuitable_pictures_never_reach_sarvam(client, monkeypatch):
 def test_job_status(client, monkeypatch):
     monkeypatch.setattr(sarvam, "scan_status", lambda _: None)
     assert client.get("/api/pages/abc").json() == {"status": "working"}
-    monkeypatch.setattr(sarvam, "scan_status", lambda _: ([{"number": 1, "blocks": [{"text": "Hi."}]}], False))
+    monkeypatch.setattr(sarvam, "scan_status", lambda _: [{"number": 1, "blocks": [{"text": "Hi."}]}])
     assert client.get("/api/pages/abc").json()["pages"][0]["paragraphs"][0]["sentences"] == ["Hi."]
 
     def fail(_):
-        raise sarvam.SarvamError("Try a clearer copy.")
+        raise sarvam.Unreadable("Try a clearer copy.")
 
+    def drop(_):
+        raise sarvam.SarvamError("Please try again.")
+
+    # A scan that is paid for is not given up when one look at it fails.
+    monkeypatch.setattr(sarvam, "scan_status", drop)
+    assert client.get("/api/pages/abc").status_code == 502
     monkeypatch.setattr(sarvam, "scan_status", fail)
     assert client.get("/api/pages/abc").json() == {"status": "failed", "message": "Try a clearer copy."}
+
+
+def test_speech_is_one_clip(client, monkeypatch):
+    monkeypatch.setattr(sarvam, "speak", lambda words, language: f"{words}|{language}".encode())
+    reply = client.post("/api/speech", json={"text": "It ran.", "language": "en-IN"})
+    assert reply.content == b"It ran.|en-IN" and reply.headers["content-type"] == "audio/mpeg"
+
+
+@pytest.mark.parametrize("body, status", [
+    ({"text": "It ran.", "language": "fr-FR"}, 400),
+    ({"text": "...", "language": "en-IN"}, 400),
+    ({"text": "a" * 601, "language": "en-IN"}, 422),
+    ({"language": "en-IN"}, 422),
+])
+def test_unsuitable_speech_never_reaches_sarvam(client, monkeypatch, body, status):
+    monkeypatch.setattr(sarvam, "speak", lambda *_: pytest.fail("paid for a bad request"))
+    reply = client.post("/api/speech", json=body)
+    assert reply.status_code == status and "aaa" not in reply.text and reply.json()["message"]
+
+
+def test_paused_or_missing_key_is_explained(client, monkeypatch):
+    def fail(*_):
+        raise sarvam.SarvamError("Paused.", paused=True)
+
+    monkeypatch.setattr(sarvam, "speak", fail)
+    body = {"text": "It ran.", "language": "en-IN"}
+    assert client.post("/api/speech", json=body).status_code == 429
+    monkeypatch.delenv("SARVAM_API_KEY")
+    assert client.post("/api/speech", json=body).status_code == 503
+    assert send(client, picture()).status_code == 503
+
+
+def test_the_server_keeps_no_books(client, tmp_path):
+    before = {path for path in rebound.ROOT.glob("*")}
+    assert client.get("/api/books/00000000-0000-0000-0000-000000000000").status_code == 404
+    client.post("/api/text", json={"pages": [{"number": 1, "blocks": [{"text": "Hi."}]}]})
+    assert {path for path in rebound.ROOT.glob("*")} == before

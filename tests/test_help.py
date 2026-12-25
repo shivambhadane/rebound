@@ -11,12 +11,12 @@ from test_sarvam import server  # noqa: F401  (a fixture)
 SENTENCE = "Meera faltered."
 WORD = {"action": "meaning", "text": "faltered", "sentence": SENTENCE,
         "paragraph": f"The window opened by itself. {SENTENCE}", "language": "en-IN", "help_language": "hi-IN"}
-MEANING = {"unsure": False, "meaning": "झिझकी", "why": "खिड़की खुली।", "simpler": "paused", "translation": "झिझकी"}
+MEANING = {"unsure": False, "meaning": "झिझकी", "simpler": "paused", "translation": "झिझकी"}
 
 
 def as_sent(answer, helper="Hindi"):
     """The model's field names say which language to write in."""
-    spoken = {"meaning": helper, "why": helper, "simpler": "English", "translation": helper}
+    spoken = {"meaning": helper, "simpler": "English", "translation": helper}
     return {f"{k}_{spoken[k]}" if k in spoken else k: v for k, v in answer.items()}
 
 
@@ -66,15 +66,15 @@ def test_same_language_has_no_translation(client, server):  # noqa: F811
 
 
 def test_unsure_and_unusable_answers(client, server):  # noqa: F811
-    server[1]["completions"] = reply(as_sent({"unsure": True, "meaning": "", "why": "", "simpler": "", "translation": ""}))
+    server[1]["completions"] = reply(as_sent({"unsure": True, "meaning": "", "simpler": "", "translation": ""}))
     assert client.post("/api/help", json=WORD).json() == {"unsure": True}
-    for bad in ("not json", "[]", {"unsure": False}, as_sent({**MEANING, "meaning": " "}), as_sent({**MEANING, "why": None})):
+    for bad in ("not json", "[]", {"unsure": False}, as_sent({**MEANING, "meaning": " "}), as_sent({**MEANING, "simpler": None})):
         server[1]["completions"] = reply(bad)
         response = client.post("/api/help", json=WORD)
         assert response.status_code == 502 and "try again" in response.json()["message"]
 
 
-@pytest.mark.parametrize("action", ["explain", "simplify", "summarise"])
+@pytest.mark.parametrize("action", ["explain", "simplify"])
 def test_text_help(client, server, action):  # noqa: F811
     seen, replies = server
     replies["completions"] = reply({"unsure": False, "answer": "She paused."})
@@ -119,3 +119,32 @@ def test_a_repeated_word_is_not_offered_as_help(client, server):  # noqa: F811
     server[1]["completions"] = reply(as_sent({**MEANING, "simpler": "Faltered.", "translation": ""}))
     answer = client.post("/api/help", json=WORD).json()
     assert "simpler" not in answer and "translation" not in answer and answer["meaning"]
+
+
+def test_long_answers_are_cut_short(client, server):  # noqa: F811
+    server[1]["completions"] = reply({"unsure": False, "answer": "She ran. She hid. She slept."})
+    body = {"action": "explain", "text": SENTENCE, "language": "en-IN", "help_language": "en-IN"}
+    assert client.post("/api/help", json=body).json()["answer"] == "She ran. She hid."
+
+
+def test_a_stuck_answer_is_asked_for_once_more(client, monkeypatch, server):  # noqa: F811
+    seen, replies = server
+    replies["completions"] = reply('{"unsure": false, "meaning_Hindi": "again and again')
+    assert client.post("/api/help", json=WORD).status_code == 502
+    assert [json.loads(r.read())["temperature"] for r in seen] == [0.2, 0.7]
+
+
+def test_later_text_is_not_sent_with_a_line(client, server):  # noqa: F811
+    seen, replies = server
+    replies["completions"] = reply({"unsure": False, "answer": "She paused."})
+    body = {**WORD, "text": SENTENCE, "paragraph": f"The window opened. {SENTENCE} A ghost came in."}
+    client.post("/api/help", json={**body, "action": "explain"})
+    client.post("/api/help", json={**body, "action": "simplify"})
+    sent = [json.loads(json.loads(r.read())["messages"][1]["content"]) for r in seen]
+    assert sent == [{"text": SENTENCE, "before": "The window opened."}, {"text": SENTENCE}]
+
+
+def test_a_summary_has_a_start_a_middle_and_an_end(client, server):  # noqa: F811
+    server[1]["completions"] = reply({"unsure": False, "start": "She ran. She fell.", "middle": "She hid.", "end": "She hid."})
+    body = {"action": "summarise", "text": "It ran. It hid. It ate. It slept.", "language": "en-IN", "help_language": "en-IN"}
+    assert client.post("/api/help", json=body).json()["answer"] == "She ran. She hid."

@@ -503,7 +503,8 @@ export function createBook(view, on) {
         if (y + (title ? size * 5 : 0) > BOTTOM) fresh(block.source);
       }
       x = title || afterTitle ? LEFT : LEFT + size * 1.3;
-      let row = page.words.length;
+      let row = page.words.length,
+        from = block.source;
       const centre = () => {
         if (title && page.words.length > row) {
           const w = page.words.at(-1),
@@ -517,11 +518,12 @@ export function createBook(view, on) {
         x = LEFT;
         y += lh;
         if (y > BOTTOM) {
-          fresh(block.source);
+          fresh(from);
           row = 0;
         }
       };
-      for (const { position, text } of block.sentences) {
+      for (const { position, text, source = block.source } of block.sentences) {
+        from = source;
         const words = [...text.matchAll(/\S+/g)].flatMap((found) => {
           let start = found.index;
           return (widthOf(found[0]) * fs > RIGHT - LEFT ? chop(found[0], (RIGHT - LEFT) / fs) : [found[0]]).map(
@@ -545,7 +547,7 @@ export function createBook(view, on) {
         const left = Math.floor((BOTTOM - y) / lh + 0.001);
         if (rows > left && left < 3 && rows * lh <= BOTTOM - TOP && page.words.length) {
           centre();
-          fresh(block.source);
+          fresh(from);
           row = 0;
           x = LEFT;
         }
@@ -556,7 +558,10 @@ export function createBook(view, on) {
           page.words.push(word);
           x += word.w + gap;
           const leaf = pages.length - 1;
-          if (position === null) continue;
+          if (position === null) {
+            (page.notes ??= new Set()).add(block.index);
+            continue;
+          }
           if (!where[position]) where[position] = { leaf, end: leaf, parts: [] };
           else if (where[position].end !== leaf) {
             where[position].end = leaf;
@@ -1638,8 +1643,12 @@ export function createBook(view, on) {
     visible,
     canTurn: (dir) => beyond(dir) !== null,
     closed: () => goalNow() === 0,
+    /** Is a page moving, or in the reader's hand? */
+    busy: () => air.length > 0 || Boolean(hold),
     total: () => pages.length,
     where: (position) => where[position],
+    /** The blocks on show that are notes, not story. */
+    notes: () => visible().flatMap((n) => [...(pages[n].notes || [])]),
     source: () => (pages[visible()[0] ?? 0] || {}).source,
     light(name) {
       const to = asNumbers(LIGHTS[name]);

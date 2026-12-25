@@ -1,6 +1,6 @@
 import pytest
 
-from text import MAX_SENTENCE, build_pages, clean, find_title, split_sentences
+from text import MAX_SENTENCE, build_pages, clean, split_sentences
 
 
 @pytest.mark.parametrize("source, expected", [
@@ -56,7 +56,6 @@ def test_page_furniture_is_removed():
     assert [p["number"] for p in pages] == [1, 2]
     assert texts(pages[0]) == ["रात्र पहिली", "पहिले पान."]
     assert texts(pages[1]) == ["दुसरे पान."]
-    assert find_title(pages) == "रात्र पहिली"
 
 
 def test_header_above_a_page_number_is_removed():
@@ -86,3 +85,20 @@ def test_numbered_chapter_titles_stay():
         {"number": n, "blocks": [block(f"Chapter {n}", "headline"), block("It began.")]} for n in (1, 2)
     ])
     assert [texts(p)[0] for p in pages] == ["Chapter 1", "Chapter 2"]
+
+
+def test_markdown_signs_are_removed():
+    assert clean("‘*self-esteem and\nself-confidence*’ and **bold**") == "‘self-esteem and self-confidence’ and bold"
+    assert clean("## The Kite") == "The Kite"
+    assert clean("2 * 3 = 6") == "2 * 3 = 6"
+
+
+def test_a_title_joined_to_the_running_header_is_kept():
+    def page(number, header):
+        return {"number": number, "blocks": [{"text": header, "layout_tag": "header"}, {"text": f"Line {number} here."}]}
+
+    pages = build_pages([page(1, "My Reader 47\n\nभीगा मुसाफ़िर")])
+    assert pages[0]["paragraphs"][0] == {"kind": "title", "sentences": ["भीगा मुसाफ़िर"]}
+    # The same words on every page are a header, not a title.
+    pages = build_pages([page(n, f"{n}\n\nMy Reader") for n in (1, 2)])
+    assert [len(p["paragraphs"]) for p in pages] == [1, 1]

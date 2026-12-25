@@ -89,6 +89,40 @@ export function usableText(text, language) {
   return letters.length > 0 && own / letters.length >= MIN_SCRIPT_SHARE && damaged / letters.length <= MAX_DAMAGE;
 }
 
+/** Real text in another language than the one chosen, or "" if it matches or cannot be told. */
+export function otherLanguage(text, language) {
+  if (language === "en-IN") {
+    const letters = text.match(/\p{L}/gu) || [];
+    const hindi = letters.filter((letter) => SCRIPTS["hi-IN"].test(letter)).length;
+    return hindi > letters.length * MIN_SCRIPT_SHARE ? "Hindi or Marathi" : "";
+  }
+  // Old Hindi and Marathi fonts store Latin letters too, but never everyday English words.
+  const words = text.toLowerCase().match(/[a-z]+/g) || [];
+  const common = words.filter((word) => ["the", "and", "of", "to", "in", "is", "was"].includes(word)).length;
+  return words.length >= 20 && common / words.length > 0.08 ? "English" : "";
+}
+
+/** Is there nothing on this page? Then there is no reason to pay for reading it. */
+function isBlank(canvas) {
+  const small = document.createElement("canvas");
+  const side = 200;
+  small.width = small.height = side;
+  const brush = small.getContext("2d", { willReadFrequently: true });
+  brush.fillStyle = "#fff";
+  brush.fillRect(0, 0, side, side);
+  // The outer edge is left out: scans often have a dark border there.
+  const { width, height } = canvas;
+  brush.drawImage(canvas, width * 0.04, height * 0.04, width * 0.92, height * 0.92, 0, 0, side, side);
+  const { data } = brush.getImageData(0, 0, side, side);
+  let low = 255;
+  let high = 0;
+  for (let i = 1; i < data.length; i += 4) {
+    low = Math.min(low, data[i]);
+    high = Math.max(high, data[i]);
+  }
+  return high - low < 16;
+}
+
 function toJpeg(canvas) {
   return new Promise((done, fail) =>
     canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("This page could not be drawn."))), "image/jpeg", 0.85));
@@ -100,8 +134,12 @@ async function openPhoto(file) {
   });
   return {
     pageCount: 1,
+    title: "",
     async page() {
-      return { kind: "scan" };
+      return { kind: "scan", empty: true };
+    },
+    async isBlank() {
+      return false;
     },
     async picture() {
       const scale = Math.min(1, PICTURE_SIDE / Math.max(image.width, image.height));
@@ -115,13 +153,19 @@ async function openPhoto(file) {
 }
 
 /**
- * Returns { pageCount, page(number, language), picture(number) }.
+ * Returns { pageCount, title, page(number, language), isBlank(number), picture(number) }.
  * Errors carry a message written for the reader.
  */
 export async function openBook(file) {
   if (!file.size) throw new Error("This file is empty. Please choose another one.");
   if (file.size > MAX_BYTES) throw new Error("This file is larger than 100 MB. Please choose a smaller copy.");
-  if (file.type.startsWith("image/")) return openPhoto(file);
+  // Trust the contents, not the file name.
+  const start = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const starts = (...bytes) => bytes.every((byte, i) => start[i] === byte);
+  if (starts(0xff, 0xd8, 0xff) || starts(0x89, 0x50, 0x4e, 0x47)) return openPhoto(file);
+  if (!String.fromCharCode(...start).includes("%PDF-")) {
+    throw new Error("Rebound can read PDF, JPG and PNG files. Please choose one of those.");
+  }
 
   let document_;
   try {
@@ -138,32 +182,47 @@ export async function openBook(file) {
       : "This PDF could not be opened. It may be damaged. Try another copy.");
   }
 
+  async function draw(number, side) {
+    const page = await document_.getPage(number);
+    const size = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: side / Math.max(size.width, size.height) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    await page.render({ canvas, viewport }).promise;
+    page.cleanup();
+    return canvas;
+  }
+
+  const { info } = await document_.getMetadata().catch(() => ({}));
   return {
     pageCount: document_.numPages,
+    title: typeof info?.Title === "string" ? info.Title.trim() : "",
 
-    /** { kind: "text", blocks } or { kind: "scan" } */
+    /**
+     * { kind: "text", blocks } or { kind: "scan", empty, other }. empty: a picture, or nothing at all.
+     * other: the text is fine, but in this language instead.
+     */
     async page(number, language) {
       const page = await document_.getPage(number);
       const blocks = toBlocks((await page.getTextContent()).items, page.getViewport({ scale: 1 }).height);
       const text = blocks.map((block) => block.text).join(" ");
-      if (!usableText(text, language)) return { kind: "scan" };
+      const letters = (text.match(/\p{L}/gu) || []).length;
+      if (!usableText(text, language)) return { kind: "scan", empty: !letters, other: otherLanguage(text, language) };
       // A scan with only a stamp or page number on top of it.
-      if ((text.match(/\p{L}/gu) || []).length < MIN_LETTERS) {
+      if (letters < MIN_LETTERS) {
         const { fnArray } = await page.getOperatorList();
-        if (fnArray.includes(pdfjs.OPS.paintImageXObject)) return { kind: "scan" };
+        if (fnArray.includes(pdfjs.OPS.paintImageXObject)) return { kind: "scan", empty: true };
       }
       return { kind: "text", blocks };
     },
 
+    async isBlank(number) {
+      return isBlank(await draw(number, 400));
+    },
+
     async picture(number) {
-      const page = await document_.getPage(number);
-      const size = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: PICTURE_SIDE / Math.max(size.width, size.height) });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvas, viewport }).promise;
-      return toJpeg(canvas);
+      return toJpeg(await draw(number, PICTURE_SIDE));
     },
   };
 }

@@ -21,7 +21,6 @@ def server(monkeypatch):
 
     client = SarvamAI(api_subscription_key="test", httpx_client=httpx.Client(transport=httpx.MockTransport(handle)))
     monkeypatch.setattr(sarvam, "_client", lambda: client)
-    monkeypatch.setattr(sarvam, "POLL_SECONDS", 0)
     return seen, replies
 
 
@@ -40,21 +39,24 @@ def test_scan(server):
             {"block_id": "b", "text": "नमस्कार.", "layout_tag": "paragraph", "reading_order": 1},
         ]}]}],
     }
-    done = []
     assert sarvam.start_scan(b"%PDF-", "book.pdf", "application/pdf", "mr-IN", "book-id") == "j"
-    pages, partial = sarvam.finish_scan("j", done.append)
+    pages = sarvam.scan_status("j")
 
     assert seen[0].headers["idempotency-key"] == "book-id"
     sent = seen[0].read()
     assert b"mr-IN" in sent and b"%PDF-" in sent
-    assert done == [1] and partial
     assert pages[0]["number"] == 1 and pages[0]["blocks"][0]["text"] == "नमस्कार."
 
 
 def test_failed_scan_gives_advice(server):
     server[1]["status"] = 200, job("failed")
-    with pytest.raises(sarvam.SarvamError, match="clearer photo"):
-        sarvam.finish_scan("j", lambda _: None)
+    with pytest.raises(sarvam.SarvamError, match="clearer copy"):
+        sarvam.scan_status("j")
+
+
+def test_running_scan_is_not_an_error(server):
+    server[1]["status"] = 200, job("running")
+    assert sarvam.scan_status("j") is None
 
 
 def test_speech(server):

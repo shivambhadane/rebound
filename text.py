@@ -33,6 +33,8 @@ def clean(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
     text = re.sub(r"<[a-zA-Z/][^>]*>", " ", text)
     text = re.sub(r"[\u200b\ufeff\u00ad]", "", text)
+    text = re.sub(r"^\s*#{1,6}\s+", "", text)  # Scans mark headings and
+    text = re.sub(r"\*+(?=[^\s*])|(?<=[^\s*])\*+", "", text)  # emphasis with Markdown signs.
     text = re.sub(r"(?<=[a-z])-[ \t]*\n\s*(?=[a-z])", "", text)
     text = re.sub(r"(?<=[\u0900-\u097f])\s*\|", "।", text)
     text = re.sub(r"\s+", " ", text).strip()
@@ -131,12 +133,21 @@ def _trim(blocks: list[tuple[str, str]], unwanted: Callable[[str, str], bool]) -
     return blocks[start:end]
 
 
+def _split_header(block: dict) -> list[dict]:
+    """A scan can join the running header and the title below it into one header. Keep the title."""
+    if _tag(block) not in ("header", "page-header"):
+        return [block]
+    first, *rest = re.split(r"\n\s*\n", (block.get("text") or "").strip())
+    rest = [part for part in rest if not re.search(r"\d", part)]
+    return [{**block, "text": first}, *({**block, "text": part, "layout_tag": "headline"} for part in rest)]
+
+
 def build_pages(raw_pages: list[dict]) -> list[dict]:
     """raw_pages: [{"number": 1, "blocks": [{text, layout_tag, reading_order}]}]"""
     pages = []
     for raw in sorted(raw_pages, key=lambda p: p["number"]):
         blocks = sorted(raw["blocks"], key=lambda b: b.get("reading_order") or 10**6)
-        kept = [(_tag(b), clean(b.get("text") or "")) for b in blocks]
+        kept = [(_tag(b), clean(b.get("text") or "")) for block in blocks for b in _split_header(block)]
         kept = [(tag, text) for tag, text in kept if tag not in DROP_TAGS and _has_words(text)]
         pages.append((raw["number"], kept))
 
@@ -181,14 +192,6 @@ def build_pages(raw_pages: list[dict]) -> list[dict]:
             ],
         })
     return result
-
-
-def find_title(pages: list[dict]) -> str | None:
-    for page in pages:
-        for paragraph in page["paragraphs"]:
-            if paragraph["kind"] == "title":
-                return " ".join(paragraph["sentences"])[:120]
-    return None
 
 
 def in_parts(text: str, limit: int) -> list[str]:

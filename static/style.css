@@ -103,14 +103,21 @@ a.line-button { display: inline-flex; align-items: center; justify-content: cent
 h1 { margin: 0 0 32px; font: var(--heading); font-size: clamp(2.75rem, 5.4vw, 4.875rem); line-height: 1; letter-spacing: -.035em; }
 h1:focus { outline: none; }
 .pitch ol { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: step; font-size: 1.1875rem; }
-.pitch li { display: flex; gap: 14px; align-items: center; counter-increment: step; }
+.pitch ol li { display: flex; gap: 14px; align-items: center; counter-increment: step; }
 .pitch .line-button { margin-top: 32px; }
-.pitch li::before {
+.pitch ol li::before {
   content: counter(step); flex: none; display: grid; place-items: center; width: 32px; height: 32px;
   border-radius: 50%; background: var(--blue); color: #fff; font-weight: 500;
 }
-.pitch li:nth-child(2)::before { background: var(--amber); color: #171717; }
-.pitch li:nth-child(3)::before { background: #00734c; }
+.pitch ol li:nth-child(2)::before { background: var(--amber); color: #171717; }
+.pitch ol li:nth-child(3)::before { background: #00734c; }
+#shelf { margin-top: 48px; }
+#shelf h2 { margin: 0 0 12px; font-size: 1.375rem; font-weight: 500; }
+#shelf ul { max-width: 36em; margin: 0; padding: 0; list-style: none; }
+#shelf li { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); }
+#shelf a { flex: 1; min-width: 0; padding: 14px 0; color: var(--text); font-size: 1.125rem; overflow-wrap: anywhere; }
+#shelf .note { white-space: nowrap; }
+#shelf .line-button { margin: 8px 0; }
 .form-side { display: grid; align-items: center; padding: 48px clamp(20px, 4vw, 56px); border-left: 1px solid var(--line); background: #f6f5f1; }
 #add-form { min-width: 0; padding: clamp(22px, 2.6vw, 36px); }
 .field { display: block; margin-bottom: 8px; padding: 0; font-size: 1.1875rem; font-weight: 500; }
@@ -223,6 +230,8 @@ progress { display: block; width: min(100%, 34rem); height: 12px; accent-color: 
 #frame { padding: 11px; background: var(--frame); }
 #original { position: relative; min-height: 0; margin: 0; }
 #original img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#read-page { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--card); }
+#read-page[hidden] { display: none; }
 #original-note:not(:empty) { padding: 12px 20px; border-radius: 16px; background: var(--card); }
 #phone-pages, #phone-light, #phone-size, #help-button, #help-close { display: none; }
 
@@ -300,8 +309,17 @@ progress { display: block; width: min(100%, 34rem); height: 12px; accent-color: 
 #panel .card { width: 100%; padding: 22px; color: var(--text); text-align: left; overflow-wrap: anywhere; }
 #panel h2 { margin: 0 0 8px; font: 2rem/1.4 Tiro, serif; }
 #panel .answer { font-size: 1.1875rem; font-weight: 500; }
-#panel .because { margin-top: 10px; color: var(--soft); }
 #panel .quote { display: block; font: 1.1875rem/1.6 Tiro, serif; }
+#panel .meta { margin-top: 10px; color: var(--soft); }
+#panel .card button { margin-block: 12px 0; }
+#panel h2 + button { margin-block: 0 14px !important; }
+#tools { display: grid; gap: 14px; }
+#tools > div { display: flex; flex-wrap: wrap; gap: 8px; }
+#tools p { width: 100%; font-weight: 500; }
+#tools button { min-height: 44px; padding: 0 14px; font-size: 1rem; }
+#help-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; }
+#help-in select { flex: 0 1 190px; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--soft); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+#tools[hidden], #help-in[hidden] { display: none; }
 #mark { margin-top: auto; }
 
 /* --- Controls --- */
@@ -372,11 +390,12 @@ footer { border-top: 1px solid var(--line); }
   #book { min-height: 380px; touch-action: pan-y pinch-zoom; }
   .story { line-height: 1.8; }
   .number { bottom: 10px; }
-  #phone-pages { position: relative; display: flex; justify-content: center; gap: 16px; }
+  #phone-pages { position: relative; display: flex; justify-content: center; gap: 10px; }
   #reader:not(.real) .paper-sound { display: none; }
   .real #phone-pages { padding: 10px; }
   .real #stage { min-height: 340px; }
-  #phone-pages button { background: var(--card); }
+  #phone-pages button { flex: none; background: var(--card); }
+  #phone-pages .line-button { padding: 0 14px; font-size: 1rem; }
   #phone-pages .round { font-size: 1.5rem; line-height: 1; }
   .row .turn-back, .row .turn-on, #steps, #reader #looks { display: none; }
   #reader .row { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }

@@ -1,8 +1,8 @@
 import * as helper from "./help.js";
+import * as library from "./library.js";
+import { add, compose, fileOf, readScans, request, send, wanted } from "./shelf.js";
 
 const $ = (id) => document.getElementById(id);
-const MAX_BYTES = 20 * 1024 * 1024;
-const OFFLINE = "Rebound could not be reached. Check your connection and try again.";
 
 function announce(message) {
   $("announce").textContent = message;
@@ -27,23 +27,9 @@ function make(tag, text, className) {
   return element;
 }
 
+const audio = new Audio();
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const narrow = matchMedia("(max-width: 820px)");
-
-/** Fetch, or throw an Error whose message is written for the reader. */
-async function request(url, options) {
-  let response;
-  try {
-    response = await fetch(url, options);
-  } catch {
-    throw new Error(OFFLINE);
-  }
-  if (!response.ok) {
-    const problem = await response.json().catch(() => ({}));
-    throw Object.assign(new Error(problem.message || "Something went wrong. Please try again."), { status: response.status });
-  }
-  return response;
-}
 
 /* --- Add a book --- */
 
@@ -60,27 +46,23 @@ $("drop").addEventListener("drop", (event) => {
   $("file").dispatchEvent(new Event("change"));
 });
 
-function fileProblem(file) {
-  if (!file) return "Please choose a file first.";
-  if (file.size === 0) return "This file is empty. Please choose another one.";
-  if (file.size > MAX_BYTES) return "This file is larger than 20 MB. Try fewer pages or a smaller photo.";
-  return "";
-}
-
 $("add-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const problem = fileProblem($("file").files[0]);
-  $("add-error").textContent = problem;
-  if (problem) return;
+  const file = $("file").files[0];
+  $("add-error").textContent = file ? "" : "Please choose a file first.";
+  if (!file) return;
 
+  const thisVisit = visit;
   $("add-button").disabled = true;
-  $("add-button").textContent = "Sending…";
-  announce("Sending your file");
+  $("add-button").textContent = "Opening…";
+  announce("Opening your file");
   try {
-    const response = await request("/api/books", { method: "POST", body: new FormData(event.target) });
-    location.hash = (await response.json()).id;
+    const id = await add(file, new FormData(event.target).get("language"), (done, total) => {
+      $("add-button").textContent = `Opening page ${done} of ${total}…`;
+    });
+    if (thisVisit !== visit) return showShelf(); // They went elsewhere; the book is on the shelf.
+    location.hash = id;
     event.target.reset();
-    $("file").dispatchEvent(new Event("change"));
   } catch (error) {
     $("add-error").textContent = error.message;
   } finally {
@@ -88,6 +70,30 @@ $("add-form").addEventListener("submit", async (event) => {
     $("add-button").textContent = "Open as a book";
   }
 });
+
+/** The books kept in this browser. */
+async function showShelf() {
+  const books = await library.all();
+  $("shelf").hidden = !books.length;
+  $("shelf-list").replaceChildren(...books.map((kept) => {
+    const item = make("li");
+    const link = make("a", kept.title);
+    link.href = `#${kept.id}`;
+    link.lang = kept.language;
+    const button = make("button", "Remove", "line-button");
+    button.ariaLabel = `Remove ${kept.title}`;
+    button.addEventListener("click", async () => {
+      if (!confirm(`Remove “${kept.title}” from this browser? Its highlights go too. The file on your device stays.`)) return;
+      await library.remove(kept.id);
+      try { localStorage.removeItem(`rebound:${kept.id}`); } catch { /* As above. */ }
+      await showShelf();
+      announce("Book removed");
+      ($("shelf-list").querySelector("a") || $("file")).focus();
+    });
+    item.append(link, make("span", kept.pages.length === 1 ? "1 page" : `${kept.pages.length} pages`, "note"), button);
+    return item;
+  }));
+}
 
 /* --- Open a book --- */
 
@@ -106,11 +112,6 @@ function showWaiting(title, detail, failed) {
   }
   $("wait-bar").hidden = $("wait-again").hidden = false;
   (failed ? $("wait-bar") : $("wait-again")).hidden = true;
-}
-
-function progressText({ page_count: total, pages_done: done }) {
-  if (total === 1) return "This usually takes a few seconds.";
-  return done ? `${done} of ${total} pages done.` : `${total} pages to read. You can keep this open or come back to this link.`;
 }
 
 /** Show the landing page or the Add screen, and put a screen reader at its heading. */
@@ -133,41 +134,48 @@ async function openBook() {
   paper?.close();
   book = null;
   document.title = "Rebound";
-  if (id === "add") return showPlain("add");
+  if (id === "add") {
+    showShelf();
+    return showPlain("add");
+  }
   if (!id || $("home").querySelector(`section[id="${CSS.escape(id)}"]`)) return showPlain("home", id);
 
-  while (thisVisit === visit) {
-    let found;
-    try {
-      found = await (await request(id === "sample" ? "sample/story.json" : `/api/books/${encodeURIComponent(id)}`)).json();
-    } catch (error) {
-      if (thisVisit !== visit) return;
-      if (error.status && error.status < 500) {
-        return showWaiting("This book did not open", "It was not found. It may have been removed, or the link may be incomplete.", true);
-      }
-      showWaiting("Trying again", error.message, false);
-    }
-    if (thisVisit !== visit) return;
-    if (found?.status === "ready") return startReading(found);
-    if (found?.status === "failed") return showWaiting("This one did not work", found.message, true);
-    if (found) {
-      showWaiting(found.page_count === 1 ? "Reading your page" : "Reading your pages", progressText(found), false);
-      if (found.page_count > 1 && found.pages_done) {
-        $("wait-bar").max = found.page_count;
-        $("wait-bar").value = found.pages_done;
-      } else {
-        $("wait-bar").removeAttribute("value");
-      }
-    }
-    await new Promise((done) => setTimeout(done, 2000));
+  let found;
+  try {
+    found = id === "sample" ? await (await request("sample/story.json")).json() : await library.get(id);
+  } catch (error) {
+    if (thisVisit === visit) showWaiting("The sample story did not open", error.message, true);
+    return;
   }
+  if (thisVisit !== visit) return;
+  if (!found) {
+    return showWaiting("This book is not in this browser", "Books stay in the browser where they were added. Add the file again to read it here.", true);
+  }
+  if (id !== "sample") {
+    found.opened = Date.now();
+    library.save(found);
+    // A scanned book opens once its first words are read.
+    for (let tries = 0; !compose(found).sentences.length; tries++) {
+      const next = tries < 3 ? wanted(found, 0, found.pages.length) : [];
+      if (!next.length) return showWaiting("No text was found", "Try a clearer, straighter photo in good light, or another copy.", true);
+      showWaiting(found.pages.length === 1 ? "Reading your page" : "Reading your first pages", "This usually takes a few seconds.", false);
+      try {
+        await readScans(found, next);
+      } catch (error) {
+        if (thisVisit === visit) showWaiting("This one did not work", error.message, true);
+        return;
+      }
+      if (thisVisit !== visit) return;
+    }
+  }
+  startReading(found);
 }
 addEventListener("hashchange", openBook);
 
 /* --- The book --- */
 
-let sentences = []; // Every sentence in the book: { url, text, paragraph, block, span, leaf, end }
-let blocks = []; // Every title and paragraph: { kind, source, note, first, count }
+let sentences = []; // Every sentence in the book: { key, text, paragraph, source, block, span, leaf, end }
+let blocks = []; // Every title and paragraph: { kind, source, note, unread, first, count }
 let current = -1; // Position in sentences.
 let place = 0; // The sentence that says where the reader is.
 let marks = new Set(); // Highlighted positions.
@@ -187,36 +195,21 @@ const onShow = (position) => visible().some((number) => sentences[position]?.lea
 
 async function startReading(found) {
   const thisVisit = visit;
-  sentences = [];
-  blocks = [];
-  found.pages.forEach((page, source) => {
-    page.paragraphs.forEach((paragraph, p) => {
-      blocks.push({ kind: paragraph.kind, source, first: sentences.length, count: paragraph.sentences.length });
-      paragraph.sentences.forEach((text, s) => sentences.push({
-        text, paragraph: paragraph.sentences.join(" "), block: blocks.length - 1,
-        url: found.id === "sample" ? `sample/${sentences.length}.mp3` : `/api/books/${found.id}/audio/${page.number}/${p}/${s}`,
-      }));
-    });
-    if (!page.paragraphs.length) {
-      const note = `No text was found on page ${page.number}. Press Original to check it.`;
-      blocks.push({ kind: "empty", source, note, first: sentences.length, count: 0 });
-    }
-  });
+  ({ sentences, blocks } = compose(found));
   book = found;
   document.title = `${book.title} · Rebound`;
   $("book-title").textContent = book.title;
   $("book-title").lang = $("story").lang = book.language;
-  $("book-notice").textContent = book.message || "";
-  $("book-notice").hidden = !book.message;
+  notice(book.loose ? "This browser would not save this book. It will be gone when you close this page." : "");
   $("original-button").hidden = found.id === "sample";
   if (found.id === "sample" && !$("original").hidden) $("original-button").click();
 
   const kept = recall(book.id) || {};
-  marks = new Set((kept.marks || []).filter((position) => sentences[position]));
+  marks = new Set((kept.marks || []).map(positionOf).filter((position) => sentences[position]));
   current = -1;
   leaf = 0;
   chosen = null;
-  place = sentences[kept.place] ? kept.place : 0;
+  place = positionOf(kept.place ?? 0) ?? 0;
   show("reader");
   showTab("word");
   await openPaper(place === 0);
@@ -225,6 +218,72 @@ async function startReading(found) {
   scrollTo(0, 0);
   $("story").focus({ preventScroll: true });
   announce("Your book is ready. Press Space to listen.");
+}
+
+function notice(text) {
+  $("book-notice").textContent = text;
+  $("book-notice").hidden = !text;
+}
+
+/** Where a saved place or highlight is now. Older ones were saved as plain positions. */
+function positionOf(key) {
+  if (typeof key === "number") return sentences[key] ? key : undefined;
+  const found = sentences.findIndex((sentence) => sentence.key === key || sentence.also === key);
+  return found < 0 ? undefined : found;
+}
+
+let scanning = false;
+let scanAgain = 0; // After a problem, wait until this time before trying by itself.
+
+/** Read scanned pages that are on show or close ahead, then put them into the book. */
+async function readAhead(forced) {
+  if (scanning || !book || book.id === "sample" || (!forced && Date.now() < scanAgain)) return;
+  const next = forced || wanted(book, ...pagesOnShow());
+  if (!next.length) return;
+  const mine = book;
+  scanning = true;
+  let trouble = "";
+  try {
+    await readScans(mine, next);
+  } catch (error) {
+    trouble = error.message;
+    scanAgain = Date.now() + 30_000;
+  }
+  // Leave the page alone while it is moving.
+  while (mine === book && paper?.busy()) await new Promise((done) => setTimeout(done, 150));
+  scanning = false;
+  if (mine !== book) return readAhead();
+  notice(trouble);
+  if (trouble) announce(trouble);
+  if (trouble && listenOn) {
+    stop();
+    $("audio-message").textContent = trouble;
+  }
+  await refill();
+}
+
+/** Newly read pages change the list of sentences, so find the reader's place and highlights again. */
+async function refill() {
+  const keyOf = (position) => sentences[position]?.key;
+  const at = pageOnShow();
+  const onlyNote = visible().length && !sentences.some((_, position) => onShow(position));
+  const [placeKey, currentKey, chosenKey] = [place, current, chosen?.position].map(keyOf);
+  const markKeys = [...marks].map(keyOf);
+  const closed = Boolean(paper?.closed());
+  ({ sentences, blocks } = compose(book));
+  marks = new Set(markKeys.map(positionOf).filter((position) => position !== undefined));
+  current = positionOf(currentKey) ?? -1;
+  if (chosen) chosen.position = positionOf(chosenKey) ?? 0;
+  place = positionOf(placeKey) ?? 0;
+  if (onlyNote) {
+    const fresh = sentences.findIndex(({ source }) => source >= at);
+    if (fresh >= 0) place = fresh;
+  }
+  $("book-title").textContent = book.title;
+  document.title = `${book.title} · Rebound`;
+  if (paper) await fillPaper(closed);
+  else startPlain();
+  if (listenOn) listenAfterScan(positionOf(listenOn));
 }
 
 /** Put the story in the real book, if this browser can draw it. */
@@ -240,19 +299,23 @@ async function openPaper(closed) {
     if (!paper) return;
     paper.sound(settings.sound);
     paper.light(settings.light);
-    paper.highlights(marks);
-    await paper.open({
-      title: book.title, language: book.language,
-      blocks: blocks.map(({ kind, source, note, first, count }) => ({
-        kind, source,
-        sentences: note ? [{ position: null, text: note }]
-          : sentences.slice(first, first + count).map(({ text }, s) => ({ position: first + s, text })),
-      })),
-    }, textSize(), place, closed);
+    await fillPaper(closed);
   } catch (error) {
     console.error("The 3D book could not start:", error);
     paper = null;
   }
+}
+
+async function fillPaper(closed) {
+  paper.highlights(marks);
+  await paper.open({
+    title: book.title, language: book.language,
+    blocks: blocks.map(({ kind, source, note, first, count }, index) => ({
+      kind, source, index,
+      sentences: note ? [{ position: null, text: note }]
+        : sentences.slice(first, first + count).map(({ text, source: from }, s) => ({ position: first + s, text, source: from })),
+    })),
+  }, textSize(), place, closed);
 }
 
 function startPlain() {
@@ -294,7 +357,7 @@ function fillStory(wantedBlocks, wanted) {
 }
 
 function keepPlace() {
-  remember(book.id, { marks: [...marks], place });
+  remember(book.id, { marks: [...marks].map((position) => sentences[position].key), place: sentences[place]?.key ?? 0 });
 }
 
 /** The reader's sentence, or the first one on show after a page turn. */
@@ -355,8 +418,8 @@ function arrive() {
     sentences.forEach((sentence, position) => Object.assign(sentence, paper.where(position)));
     const here = sentences.flatMap((_, position) => (onShow(position) ? [position] : []));
     place = anchor();
-    const shown = new Set(here.map((position) => sentences[position].block));
-    fillStory(shown, onShow);
+    const shown = new Set([...here.map((position) => sentences[position].block), ...paper.notes()]);
+    fillStory([...shown].sort((a, b) => a - b), onShow);
     if (paper.closed()) $("story").append(make("p", `${book.title}. The book is closed. Open it, or press Space to listen.`));
   }
   place = anchor();
@@ -371,6 +434,7 @@ function arrive() {
   showOriginal();
   if (tab !== "word") showTab(tab);
   keepPlace();
+  readAhead();
 }
 
 const canTurn = (direction) => {
@@ -512,7 +576,7 @@ $("steps").addEventListener("keydown", (event) => {
 /* --- Light and text size --- */
 
 const LIGHTS = ["morning", "shade", "lamp", "candle", "moon"];
-const settings = { light: "lamp", size: 0, sound: true, ...recall("settings") };
+const settings = { light: "lamp", size: 0, sound: true, speed: 1, helpLanguage: "", ...recall("settings") };
 
 function setLight(light) {
   settings.light = LIGHTS.includes(light) ? light : "lamp";
@@ -536,6 +600,23 @@ function setSound(on) {
 }
 for (const button of document.querySelectorAll(".paper-sound")) button.addEventListener("click", () => setSound(!settings.sound));
 setSound(settings.sound);
+
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+function setSpeed(speed) {
+  settings.speed = SPEEDS.includes(speed) ? speed : 1;
+  // The voice keeps its pitch. A new clip starts at the default rate, so set both.
+  audio.defaultPlaybackRate = audio.playbackRate = settings.speed;
+  for (const button of document.querySelectorAll(".speed")) {
+    button.textContent = `Speed ${settings.speed}×`;
+  }
+  remember("settings", settings);
+}
+for (const button of document.querySelectorAll(".speed")) {
+  button.addEventListener("click", () => {
+    setSpeed(SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length]);
+    announce(button.textContent);
+  });
+}
 
 const textSize = () => settings.size || (narrow.matches ? 21 : 25);
 
@@ -582,16 +663,50 @@ $("help-close").addEventListener("click", () => {
   $("help-button").focus();
 });
 
-const languages = () => ({ language: book.language, helpLanguage: book.language });
+const languages = () => ({ language: book.language, helpLanguage: settings.helpLanguage || book.language });
+$("help-language").addEventListener("change", () => {
+  settings.helpLanguage = $("help-language").value;
+  remember("settings", settings);
+  if (tab === "word" && chosen) showMeaning();
+});
+
+const voices = ["en-IN", "hi-IN", "mr-IN"];
+const saying = new Audio(); // Words and answers, apart from the story.
+
+/** A button that reads a word or an answer aloud. The story stops first. */
+function hearButton(name, text, language) {
+  const button = make("button", "Hear it", "line-button");
+  button.ariaLabel = `Hear ${name}`;
+  button.addEventListener("click", async () => {
+    stop();
+    button.textContent = "Loading…";
+    // Started inside the tap, because phones allow sound only then.
+    saying.src = SILENCE;
+    saying.play().catch(() => {});
+    try {
+      const clip = await library.clip(text, language, () => send("/api/speech", { text, language }).then((response) => response.blob()));
+      if (!button.isConnected) return;
+      URL.revokeObjectURL(saying.src);
+      saying.src = URL.createObjectURL(clip);
+      await saying.play();
+    } catch (error) {
+      if (error.name !== "AbortError") announce($("audio-message").textContent = error.message);
+    } finally {
+      button.textContent = "Hear it";
+    }
+  });
+  return button;
+}
 
 /** Show a card, then fill it with the answer. */
-async function answerIn(title, question, spoken) {
+async function answerIn(title, question, spoken, written) {
   const mine = ++asked;
   const card = make("div", "", "card");
   if (title) {
     const heading = make("h2", title);
     heading.lang = book.language;
     card.append(heading);
+    if (voices.includes(book.language)) card.append(hearButton(`“${title}”`, title, book.language));
   }
   const answer = make("p", "Looking…", "answer");
   card.append(answer);
@@ -602,13 +717,18 @@ async function answerIn(title, question, spoken) {
     if (found.unsure) {
       answer.textContent = "I can’t tell from this page.";
     } else {
-      answer.lang = book.language;
-      answer.textContent = found.meaning || found.answer;
-      if (found.why) {
-        const why = make("p", found.why, "because");
-        why.lang = book.language;
-        card.append(why);
-      }
+      const text = found.meaning || found.answer;
+      answer.lang = written;
+      answer.textContent = text;
+      const more = (name, words, lang) => {
+        const line = make("p", `${name}: `, "meta");
+        const quote = make("span", words);
+        quote.lang = lang;
+        line.append(quote);
+        card.append(line);
+      };
+      if (found.translation) more("In one word", found.translation, written);
+      if (!title && voices.includes(written) && text.length <= 600) card.append(hearButton("this answer", text, written));
     }
   } catch (error) {
     if (mine !== asked) return;
@@ -617,10 +737,42 @@ async function answerIn(title, question, spoken) {
   announce(`${spoken} ${answer.textContent}`);
 }
 
+/** The paragraph around a sentence, cut down if it is too long to send. */
+function around({ paragraph, text }) {
+  if (paragraph.length <= 4800) return paragraph;
+  const from = Math.max(0, paragraph.indexOf(text) - 2000);
+  return paragraph.slice(from, from + 4800);
+}
+
+$("tools").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  const sentence = sentences[anchor()];
+  if (!button || !sentence) return;
+  const { ask, size } = button.dataset;
+  const paragraph = around(sentence);
+  const text = size === "line" ? sentence.text : paragraph;
+  const { language, helpLanguage } = languages();
+  if (ask === "translate" && language === helpLanguage) {
+    asked++;
+    const message = "Choose another language under “Help in”, then press Translate.";
+    $("panel").replaceChildren(make("p", message));
+    announce(message);
+    return $("help-language").focus();
+  }
+  chosen = null;
+  chooseWord(null);
+  answerIn("", () => ask === "translate" ? helper.translate({ text, language, helpLanguage })
+    : helper.help({ action: ask, text, paragraph, language, helpLanguage }), "", ask === "simplify" ? language : helpLanguage);
+  $("panel").scrollIntoView({ block: "nearest" });
+});
+
 function showTab(name) {
   tab = name;
   asked++;
   for (const button of document.querySelectorAll("[data-tab]")) button.setAttribute("aria-pressed", button.dataset.tab === name);
+  $("tools").hidden = name !== "word";
+  $("help-in").hidden = name === "marks";
+  $("help-language").value = languages().helpLanguage;
   if (name === "word") {
     if (chosen) return showMeaning();
     $("panel").replaceChildren(make("p", "Tap a word in the book to see what it means here."));
@@ -629,7 +781,7 @@ function showTab(name) {
     button.addEventListener("click", () => {
       const text = sentences.filter((_, position) => onShow(position)).map((sentence) => sentence.text).join(" ");
       if (!text) return $("panel").replaceChildren(make("p", "There is no text here to summarise."));
-      answerIn("", () => helper.help({ action: "summarise", text, paragraph: text, ...languages() }), "In short:");
+      answerIn("", () => helper.help({ action: "summarise", text, paragraph: text, ...languages() }), "In short:", languages().helpLanguage);
     });
     $("panel").replaceChildren(button);
   } else {
@@ -653,8 +805,8 @@ for (const button of document.querySelectorAll("[data-tab]")) button.addEventLis
 
 function showMeaning() {
   const { word, position } = chosen;
-  const { text: sentence, paragraph } = sentences[position];
-  answerIn(word, () => helper.meaning({ word, sentence, paragraph, ...languages() }), `${word}:`);
+  const sentence = sentences[position];
+  answerIn(word, () => helper.meaning({ word, sentence: sentence.text, paragraph: around(sentence), ...languages() }), `${word}:`, languages().helpLanguage);
 }
 
 function chooseWord(span) {
@@ -715,22 +867,58 @@ $("story").addEventListener("mouseup", () => {
 
 /* --- The original --- */
 
-function showOriginal() {
-  if ($("original").hidden || !book) return;
-  // The scanned page that the first line on show came from.
-  const source = paper ? paper.source() : [...$("story").children]
-    .find((block) => leafAt([...block.getClientRects()].at(-1)) >= leaf)?.dataset.source;
-  const number = book.pages[source ?? 0].number;
-  const url = `/api/books/${book.id}/original?page=${number}`;
-  if ($("original-image").getAttribute("src") === url) return;
-  $("original-note").textContent = "";
-  $("original-image").hidden = false;
-  $("original-image").alt = `Original scan of page ${number}`;
-  $("original-image").src = url;
+let picture = { of: "", url: "" };
+
+/** The page of the file that the first line on show came from. */
+function pageOnShow() {
+  if (paper) return paper.source() ?? 0;
+  const block = [...$("story").children].find((each) => leafAt([...each.getClientRects()].at(-1)) >= leaf);
+  const line = sentences.find((_, position) => onShow(position));
+  return Math.max(Number(block?.dataset.source ?? 0), line?.source ?? 0);
 }
-$("original-image").addEventListener("error", () => {
+
+/** The first and last pages of the file with something on show, notes included. */
+function pagesOnShow() {
+  const last = visible().at(-1);
+  const notes = paper ? paper.notes().map((index) => blocks[index])
+    : blocks.filter(({ note }, index) => note && leafAt($("story").children[index].getClientRects()[0]) <= last
+      && leafAt([...$("story").children[index].getClientRects()].at(-1)) >= leaf);
+  const all = [pageOnShow(), ...[...notes, ...sentences.filter((_, position) => onShow(position))].map(({ source }) => source)];
+  return [Math.min(...all), Math.max(...all)];
+}
+
+async function showOriginal() {
+  if ($("original").hidden || !book) return;
+  const page = book.pages[pageOnShow()];
+  $("read-page").hidden = !["picture", "failed"].includes(page.state);
+  const wantedPicture = `${book.id} ${page.number}`;
+  if (picture.of === wantedPicture) return;
+  URL.revokeObjectURL(picture.url);
+  const mine = picture = { of: wantedPicture, url: "" };
   $("original-image").hidden = true;
-  $("original-note").textContent = "The original could not be shown.";
+  $("original-note").textContent = "Opening the original…";
+  try {
+    const file = await fileOf(book.id);
+    const drawn = file && (await file.picture(page.number));
+    if (picture !== mine) return;
+    if (!drawn) throw new Error("gone");
+    mine.url = URL.createObjectURL(drawn);
+    $("original-image").alt = `Original of page ${page.number}`;
+    $("original-image").src = mine.url;
+    $("original-image").hidden = false;
+    $("original-note").textContent = "";
+  } catch {
+    if (picture === mine) $("original-note").textContent = "The original could not be shown. Add the file again to see it.";
+  }
+}
+$("read-page").addEventListener("click", () => {
+  const index = pageOnShow();
+  if (scanning) return announce("Another page is being read. Please try again in a moment.");
+  Object.assign(book.pages[index], { state: "scan", forced: true });
+  $("read-page").hidden = true;
+  notice("Reading this page…");
+  announce("Reading this page");
+  readAhead([index]);
 });
 $("original-button").addEventListener("click", () => {
   const open = $("original").hidden;
@@ -742,9 +930,14 @@ $("original-button").addEventListener("click", () => {
 
 /* --- Narration --- */
 
-const audio = new Audio();
+setSpeed(settings.speed);
 let state = "idle"; // idle | loading | playing | paused
-let ready = { position: -1, url: "", loading: null }; // The next clip, fetched early.
+let loaded = -1; // The sentence whose clip is in the audio element.
+let clipUrl = "";
+let listenOn = ""; // Narration is waiting for the pages after the sentence with this key.
+// Phones allow sound only from a tap, and a clip can arrive long after it. Playing silence in the tap itself opens the way.
+const SILENCE = `data:audio/wav;base64,${btoa(`RIFF\x44\x03\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0${"\x80".repeat(800)}`)}`;
+let allowed = false;
 
 function setState(next) {
   state = next;
@@ -752,40 +945,55 @@ function setState(next) {
   $("play").textContent = { idle: "Listen", loading: "Loading…", playing: "Pause", paused: "Continue" }[next];
 }
 
-function forgetNext() {
-  ready.loading?.abort();
-  if (ready.url) URL.revokeObjectURL(ready.url);
-  ready = { position: -1, url: "", loading: null };
-}
-
 function stop() {
+  listenOn = "";
+  loaded = -1;
   audio.pause();
   audio.removeAttribute("src");
-  forgetNext();
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  clipUrl = "";
   $("audio-message").textContent = "";
   setState("idle");
 }
 
-async function prepare(position) {
-  if (!sentences[position] || ready.position === position) return;
-  forgetNext();
-  const mine = ready = { position, url: "", loading: new AbortController() };
-  try {
-    const blob = await (await fetch(sentences[position].url, { signal: mine.loading.signal })).blob();
-    // A failed clip is asked for again, with its message, when its turn comes.
-    if (ready === mine && blob.type.startsWith("audio/")) mine.url = URL.createObjectURL(blob);
-  } catch { /* As above. */ }
+/** One sentence's narration, from this browser if it was heard before. */
+function clipOf(position) {
+  const { text } = sentences[position];
+  if (book.id === "sample") return request(`sample/${position}.mp3`).then((response) => response.blob());
+  const { language } = book;
+  return library.clip(text, language, () => send("/api/speech", { text, language }).then((response) => response.blob()));
 }
 
-let playingUrl = "";
+/** The first unread scan between this sentence and the next one, if there is one. */
+const scanAfter = (position) => blocks
+  .slice(sentences[position].block + 1, (sentences[position + 1]?.block ?? blocks.length) + 1).find(({ unread }) => unread);
 
-function speak(position) {
-  const sentence = sentences[position];
-  if (!sentence) return;
-  if (book.voice === false) {
-    $("audio-message").textContent = "The sample story has no voice yet. Add your own PDF to listen.";
+/** Go on with the next sentence, or wait while the page it is on is read. refill() comes back here. */
+function listenAfterScan(position) {
+  const scan = scanAfter(position);
+  if (!scan) {
+    listenOn = "";
+    if (sentences[position + 1]) speak(position + 1);
+    else finish();
     return;
   }
+  listenOn = sentences[position].key;
+  loaded = -1;
+  setState("loading");
+  $("audio-message").textContent = "Reading the next page…";
+  if (!scanning) readAhead(wanted(book, scan.source, scan.source));
+}
+
+function finish() {
+  stop();
+  current = -1;
+  markCurrent();
+  announce("The end.");
+}
+
+async function speak(position) {
+  const sentence = sentences[position];
+  if (!sentence) return;
   $("audio-message").textContent = "";
   current = place = position;
   if (onShow(position)) markCurrent();
@@ -794,15 +1002,34 @@ function speak(position) {
   if ($("story").contains(document.activeElement)) sentence.span?.focus({ preventScroll: true });
   if (!paper) sentence.span.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
 
-  if (playingUrl) URL.revokeObjectURL(playingUrl);
-  playingUrl = "";
-  if (ready.position === position && ready.url) {
-    playingUrl = ready.url;
-    ready = { position: -1, url: "", loading: null };
-  }
+  loaded = -1;
   setState("loading");
-  audio.src = playingUrl || sentence.url;
-  play();
+  if (!allowed) {
+    allowed = true;
+    audio.src = SILENCE;
+    audio.play().catch(() => {});
+  } else {
+    audio.pause();
+  }
+  const { key } = sentence;
+  let clip;
+  try {
+    clip = await clipOf(position);
+  } catch (error) {
+    if (sentences[current]?.key === key && loaded < 0 && state !== "idle") {
+      setState("idle");
+      $("audio-message").textContent = error.message;
+      announce(error.message);
+    }
+    return;
+  }
+  // The reader chose another sentence, stopped, or closed the book while it was on its way.
+  if (sentences[current]?.key !== key || loaded >= 0 || state === "idle") return;
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  clipUrl = URL.createObjectURL(clip);
+  loaded = current;
+  audio.src = clipUrl;
+  if (state === "loading") play();
 }
 
 function play() {
@@ -813,50 +1040,44 @@ function play() {
 }
 
 audio.addEventListener("playing", () => {
+  if (loaded < 0) return; // Only the silence.
   setState("playing");
-  prepare(current + 1);
+  // Fetch the next one early, so there is no gap. Any problem is shown when its turn comes.
+  if (sentences[current + 1] && !scanAfter(current)) clipOf(current + 1).catch(() => {});
 });
-audio.addEventListener("waiting", () => { if (state === "playing") setState("loading"); });
+audio.addEventListener("waiting", () => { if (state === "playing" && loaded >= 0) setState("loading"); });
 // A sentence can run on to the next page. Turn when the voice gets there.
 audio.addEventListener("timeupdate", () => {
   const parts = paper?.where(current)?.parts;
-  if (!parts?.length || state !== "playing" || !audio.duration) return;
+  if (loaded < 0 || !parts?.length || state !== "playing" || !audio.duration) return;
   const part = parts.findLast(({ share }) => audio.currentTime / audio.duration >= share);
   if (part && part.leaf > Math.max(...visible())) turnTo(part.leaf);
 });
 audio.addEventListener("ended", async () => {
+  if (loaded < 0) return;
   const next = current + 1;
+  if (scanAfter(current)) return listenAfterScan(current);
   if (paper && sentences[next] && !onShow(next)) {
     // Let the page land before the voice goes on.
     await turnTo(sentences[next].leaf);
     if (current !== next - 1 || state !== "playing") return;
   }
-  if (sentences[next]) return speak(next);
-  stop();
-  current = -1;
-  markCurrent();
-  announce("The end.");
+  if (sentences[next]) speak(next);
+  else finish();
 });
-audio.addEventListener("error", async () => {
-  if (!audio.getAttribute("src")) return; // Cleared by stop().
-  const position = current;
-  const thisVisit = visit;
+audio.addEventListener("error", () => {
+  if (!audio.getAttribute("src") || loaded < 0) return; // Cleared by stop(), or only the silence.
   setState("idle");
-  // An audio element hides the reason, so ask the server for it.
-  let message = "This sentence could not be played. Please try again.";
-  try {
-    await request(sentences[position].url);
-  } catch (error) {
-    message = error.message;
-  }
-  if (position === current && thisVisit === visit && state === "idle") $("audio-message").textContent = message;
+  $("audio-message").textContent = "This sentence could not be played. Please try again.";
 });
 
 function toggle() {
+  if (listenOn) return stop();
   if (state === "playing" || state === "loading") {
     audio.pause();
     setState("paused");
   } else if (state === "paused") {
+    if (loaded !== current) return speak(current);
     setState("loading");
     play();
   } else {

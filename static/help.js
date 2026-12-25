@@ -1,7 +1,7 @@
 // Ask for help with a word, sentence or paragraph. Every answer is saved on
 // the device, so asking again is instant and free.
 
-const VERSION = 3; // Raise this when answers change shape or prompts improve.
+const VERSION = 4; // Raise this when answers change shape or prompts improve.
 
 let opening;
 function store() {
@@ -57,7 +57,7 @@ async function send(path, body, key) {
   return answer;
 }
 
-/** { unsure, meaning, why, simpler, translation? } */
+/** { unsure, meaning, simpler?, translation? } */
 export function meaning({ word, sentence, paragraph, language, helpLanguage }) {
   return ask("/api/help", {
     action: "meaning", text: word, sentence, paragraph, language, help_language: helpLanguage,

@@ -11,7 +11,6 @@
   td, th { border: 1px solid #ccc; padding: .3rem .5rem; text-align: left; vertical-align: top; }
   .good { color: #116329; } .bad { color: #b3141c; }
   .good, .bad { font-weight: 600; }
-  tr.dropped td { background: #f4f4f4; color: #666; }
   #log { background: #f6f6f6; padding: .6rem; max-height: 15rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
   .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; margin-bottom: 2rem; }
   .page img { width: 100%; border: 1px solid #ccc; }
@@ -33,20 +32,7 @@
 </section>
 
 <section>
-  <h2>2. Scan a file (about ₹0.50 a page)</h2>
-  <form id="scan">
-    <input type="file" name="file" aria-label="File to scan" required>
-    <select name="language" aria-label="Language">
-      <option value="mr-IN">Marathi</option><option value="hi-IN">Hindi</option><option value="en-IN">English</option>
-    </select>
-    <button>Scan</button>
-  </form>
-  <p>Or open a saved book, free: <select id="saved" aria-label="Saved book"></select> <button id="open">Open</button></p>
-  <p id="scan-result" role="status"></p>
-</section>
-
-<section>
-  <h2>4. Open in the browser (the new way)</h2>
+  <h2>2. Open a file</h2>
   <p>The file stays on this device. A page with real text is free. A scanned page costs about ₹0.50, only when you press the button.</p>
   <p>
     <select id="local-language" aria-label="Language of the file">
@@ -66,18 +52,6 @@
   <div class="page"><div><img id="local-picture" alt="The page" hidden></div><div id="local-text"></div></div>
 </section>
 
-<section id="result" hidden>
-  <h2>3. Result</h2>
-  <p>
-    <a id="reader-link" target="_blank">Open in the real reader</a>
-    <button id="clean">Clean the text again (free)</button>
-    <button id="show-json">Show JSON</button>
-  </p>
-  <pre id="json" hidden style="overflow:auto;max-height:20rem;background:#f6f6f6"></pre>
-  <p>Play costs about ₹2 per 1,000 characters the first time. After that it should say “saved”.</p>
-  <div id="pages"></div>
-</section>
-
 <section><h2>Log</h2><div id="log"></div></section>
 
 <script type="module">
@@ -87,8 +61,6 @@ import * as helper from "/help.js";
 const $ = (id) => document.getElementById(id);
 const el = (tag, text = "", className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
-const audio = new Audio();
-let openId = "";
 
 function log(line) {
   $("log").prepend(el("div", `${new Date().toLocaleTimeString()}  ${line}`));
@@ -117,29 +89,26 @@ async function refresh() {
   }
   $("status").textContent = body.key ? "Server is up and has an API key." : "Server is up, but there is no API key in .env.";
   $("status").className = body.key ? "good" : "bad";
-  $("saved").replaceChildren(...body.books.map((b) =>
-    new Option(`${b.title} · ${b.language} · ${b.page_count} page(s) · ${b.status}`, b.id)));
-  $("open").disabled = !body.books.length;
 }
 
 /* 1. Free checks */
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const upload = (parts, language = "mr-IN") => () => {
+const scan = (parts, language = "mr-IN") => () => {
   const form = new FormData();
-  if (parts) form.append("file", new File(parts, "check.bin"));
+  if (parts) form.append("page", new File(parts, "check.bin"));
   form.append("language", language);
-  return call("/api/books", { method: "POST", body: form });
+  return call("/api/pages", { method: "POST", body: form });
 };
-const NOBODY = "/api/books/00000000-0000-0000-0000-000000000000";
+const post = (url, body) => () =>
+  call(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const CHECKS = [
-  ["No file", 400, upload(null)],
-  ["Empty file", 400, upload([])],
-  ["Wrong type", 415, upload(["just some text"])],
-  ["Broken PDF", 400, upload(["%PDF-1.4 broken"])],
-  ["File over 20 MB", 413, upload([new Uint8Array(PNG), new Uint8Array(20 * 1024 * 1024)])],
-  ["Unsupported language", 400, upload([new Uint8Array(PNG)], "fr-FR")],
-  ["Unknown book", 404, () => call(NOBODY)],
-  ["Audio of an unknown book", 404, () => call(`${NOBODY}/audio/1/0/0`)],
+  ["No page", 400, scan(null)],
+  ["Not a picture", 415, scan(["just some text"])],
+  ["Pictures over 4 MB", 413, scan([new Uint8Array(PNG), new Uint8Array(5 * 1024 * 1024)])],
+  ["Scan in an unsupported language", 400, scan([new Uint8Array(PNG)], "fr-FR")],
+  ["Speech with no words", 400, post("/api/speech", { text: "...", language: "en-IN" })],
+  ["Speech that is too long", 422, post("/api/speech", { text: "a".repeat(601), language: "en-IN" })],
+  ["Word that is not in its sentence", 400, post("/api/help", { action: "meaning", text: "cat", sentence: "A dog.", language: "en-IN", help_language: "en-IN" })],
 ];
 $("run-checks").onclick = async () => {
   $("checks").hidden = false;
@@ -153,105 +122,6 @@ $("run-checks").onclick = async () => {
   }
 };
 
-/* 2. Scan */
-$("scan").onsubmit = async (event) => {
-  event.preventDefault();
-  const button = event.target.querySelector("button");
-  button.disabled = true;
-  const start = performance.now();
-  const { ok, body } = await call("/api/books", { method: "POST", body: new FormData(event.target) });
-  if (ok) await follow(body.id, start);
-  else $("scan-result").textContent = body.message;
-  button.disabled = false;
-  refresh();
-};
-$("open").onclick = () => follow($("saved").value);
-
-async function follow(id, start) {
-  let misses = 0;
-  for (;;) {
-    const { ok, body: book, status } = await call(`/api/books/${id}`);
-    const time = start ? ` in ${seconds(performance.now() - start)}` : "";
-    if (!ok && (status || ++misses > 5)) return void ($("scan-result").textContent = book.message);
-    if (ok && book.status !== "scanning") {
-      $("scan-result").textContent = `${book.status}${time}. ${book.message || ""}`;
-      return show(book);
-    }
-    if (ok) $("scan-result").textContent = `Scanning: ${book.pages_done} of ${book.page_count} pages${time}`;
-    await new Promise((done) => setTimeout(done, 1000));
-  }
-}
-
-/* 3. Result */
-async function show(book) {
-  openId = book.id;
-  const raw = await call(`/test/books/${book.id}/raw`);
-  $("result").hidden = false;
-  $("reader-link").href = `/#${book.id}`;
-  $("json").textContent = JSON.stringify(book, null, 2);
-  const rawPages = raw.ok ? raw.body : [];
-  const pages = book.pages.length ? book.pages : rawPages.map((page) => ({ number: page.number, paragraphs: [] }));
-  $("pages").replaceChildren(...pages.map((page) => {
-    const box = el("div", "", "page");
-    const image = el("img");
-    image.src = `/api/books/${book.id}/original?page=${page.number}`;
-    image.alt = `Original page ${page.number}`;
-    const right = el("div");
-    right.append(el("h3", `Page ${page.number}: clean text`), sentenceTable(book, page),
-      el("h3", "Raw blocks from Sarvam"), rawTable(rawPages.find((r) => r.number === page.number)));
-    box.append(image, right);
-    return box;
-  }));
-}
-
-function sentenceTable(book, page) {
-  const table = el("table");
-  page.paragraphs.forEach((paragraph, p) => paragraph.sentences.forEach((text, s) => {
-    const row = table.insertRow();
-    const play = el("button", "Play");
-    play.ariaLabel = `Play paragraph ${p + 1}, sentence ${s + 1}`;
-    const words = el("td", text);
-    words.lang = book.language;
-    const time = el("td");
-    const first = el("td");
-    first.append(play);
-    row.append(first, el("td", paragraph.kind), words, time);
-    play.onclick = async () => {
-      time.textContent = "…";
-      const answer = await call(`/api/books/${book.id}/audio/${page.number}/${p}/${s}`);
-      if (!answer.ok) {
-        time.textContent = answer.body.message;
-        time.className = "bad";
-        return;
-      }
-      const kind = answer.headers.get("x-audio");
-      time.textContent = `${kind}, ${seconds(answer.ms)}${answer.ms > 3000 ? " (over 3 s)" : ""}`;
-      time.className = answer.ms > 3000 ? "bad" : "good";
-      URL.revokeObjectURL(audio.src);
-      audio.src = URL.createObjectURL(answer.body);
-      audio.play().catch((error) => log(`Could not play: ${error.message}`));
-    };
-  }));
-  return table;
-}
-
-function rawTable(page) {
-  if (!page) return el("p", "No raw scan saved.");
-  const table = el("table");
-  for (const block of page.blocks) {
-    const row = table.insertRow();
-    row.className = block.kept ? "" : "dropped";
-    row.append(el("td", block.order ?? ""), el("td", block.tag || "no tag"), el("td", block.kept ? "kept" : "removed"), el("td", block.text));
-  }
-  return table;
-}
-
-$("show-json").onclick = () => { $("json").hidden = !$("json").hidden; };
-$("clean").onclick = async () => {
-  const { ok, body } = await call(`/test/books/${openId}/clean`, { method: "POST" });
-  if (ok) follow(openId);
-  else $("scan-result").textContent = body.message;
-};
 /* Help with words, sentences and paragraphs */
 const HELP_LANGUAGES = {
   "en-IN": "English", "hi-IN": "Hindi", "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada",
@@ -272,7 +142,7 @@ async function showHelp(title, run) {
     log(`Help: ${title.slice(0, 50)} → ${answer.saved ? "saved" : "new"} in ${seconds(ms)}`);
     if (turn !== helpTurn) return;
     const list = el("dl");
-    const names = { meaning: "Meaning here", why: "Why", simpler: "Simpler word", translation: "In my language", answer: "Answer" };
+    const names = { meaning: "Meaning here", simpler: "Simpler word", translation: "In my language", answer: "Answer" };
     for (const [key, name] of Object.entries(names)) if (answer[key]) list.append(el("dt", name), el("dd", answer[key]));
     if (answer.unsure) list.append(el("dd", "I can’t tell from this page."));
     const time = `${answer.saved ? "saved, free" : "new"}, ${seconds(ms)}${ms > 4000 ? " (over 4 s)" : ""}`;
@@ -342,7 +212,7 @@ $("use-own").onclick = async () => {
   $("local-info").textContent = answer.ok ? "Using your own text." : "That text could not be used.";
 };
 
-/* 4. Open in the browser */
+/* 2. Open a file */
 let local = null;
 let localPage = 1;
 let localTurn = 0; // Late answers for a page we left are ignored.
