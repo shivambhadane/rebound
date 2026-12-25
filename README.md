@@ -2,7 +2,7 @@
 
 Rebound makes any PDF feel like a real book. Many of us read PDFs because we can't buy every book, but a PDF never feels like one.
 
-Today it turns a PDF, scan or photo into a clean page you can read and hear, in Marathi, Hindi or English. Page turns, reading lights and eyes-free reading are **planned and do not work yet**.
+Today it turns a PDF, scan or photo into a book with turning pages, five reading lights, word meanings and narration, in English, Hindi or Marathi. Eyes-free reading is **planned and does not work yet**.
 
 It is an entry for the Read More Books track of the Sarvam Year-End Hackathon.
 
@@ -23,24 +23,31 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 
 ## What works today
 
+- Open the sample story without adding anything.
 - Add one PDF, JPG or PNG, up to 20 MB and 20 pages.
 - See scan progress, or what to try next if it fails.
-- Read clean text without headers, footers and page numbers, with the original beside it.
-- Listen from any sentence, with the spoken sentence highlighted.
+- Read clean text without headers, footers and page numbers, in a 3D book with paper that bends. Turn pages with buttons, keys, dragging or swiping. Press Original to see the scan.
+- Choose one of five lights and a text size. Your place, light and size are kept in this browser.
+- Tap a word to see what it means in that sentence, or summarise the pages you can see.
+- Highlight lines and find them again in one list.
+- Listen from any sentence. The spoken sentence is tinted and underlined, and the pages turn by themselves.
 
 | Key | Action |
 | --- | --- |
 | Space | Start, pause or continue |
-| Up / Down, on a sentence | Move between sentences |
+| Left / Right, or Page Up / Page Down | Turn the page |
+| Arrow keys, on a sentence | Move between sentences |
+| Shift + arrow keys, on a sentence | Choose a word |
+| M, on a sentence | Meaning of the chosen word |
+| H, on a sentence | Highlight it, or remove the highlight |
 | Enter, on a sentence | Listen from there |
 
 ## Planned, not working yet
 
-- Turning pages like a real book
-- Five reading lights, from morning window to moonlight, and text size
+- A voice for the sample story
 - Reading without seeing: control by voice, touch or keyboard
-- Meanings, explanations and summaries beside the page
-- Highlights, notes and recall questions
+- Explaining, simplifying and translating a sentence or paragraph in the reader (they can be tried on the test page)
+- Notes on highlights, and recall questions
 - Eight more Indian languages
 
 ## Reading in the browser (new)
@@ -63,8 +70,12 @@ A PDF page with real text is read on the device, free. A scanned page, a photo, 
 | `sarvam.py` | Every call to Sarvam |
 | `text.py` | Page cleaning and sentence splitting |
 | `testbench.py`, `testbench.html` | The backend test page |
+| `static/book.js` | Draws the 3D book |
 | `static/pdf.js` | Reads PDFs and photos in the browser (PDF.js, Apache 2.0) |
-| `static/` | The reader page |
+| `static/help.js` | Asks for help with words and text, and saves the answers |
+| `static/home.js` | The steps shown on the landing page |
+| `static/sample/` | The sample story |
+| `static/` | The landing page and the reader |
 | `data/` | Uploaded books and audio; never committed |
 
 The architecture, design, decisions and test results are in [docs/](docs/README.md).
@@ -86,4 +97,4 @@ Open http://localhost:8000/test. It shows timings, the raw scan beside the clean
 
 ## Privacy and credits
 
-Scanned pages, and any text you ask to hear, are sent to Sarvam. Add only books you have the right to use. Fonts are Tiro Devanagari Marathi and Mukta, under the SIL Open Font License in `static/fonts/`.
+Scanned pages, and any text you ask to hear, explain or translate, are sent to Sarvam. Add only books you have the right to use. Fonts are Tiro Devanagari Marathi, Mukta, Google Sans and Host Grotesk, under the SIL Open Font License in `static/fonts/`.

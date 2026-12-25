@@ -39,7 +39,7 @@ flowchart TB
 | --- | --- | --- |
 | Opening a file | The main reader uploads it; the test page opens it in the browser | Always in the browser |
 | Books and audio | Saved on the server in `data/` | Saved in IndexedDB |
-| Sarvam products | Document AI and Bulbul | All six |
+| Sarvam products | Document AI, Bulbul, 105B and Translate | All six |
 | Languages | Marathi, Hindi, English | 10 Indian languages and English |
 | Web files | `static/` | `public/`, on Vercel |
 | Limits on paid calls | None | Daily limits and an off switch |
@@ -52,14 +52,31 @@ flowchart TB
 | `POST /api/pages` | Send up to 3 page pictures to be read | Built |
 | `GET /api/pages/{job_id}` | Working, failed or the clean pages | Built |
 | `POST /api/speech` | Audio for one sentence | Planned |
-| `POST /api/help` | Meaning, explanation, summary or catch-up | Planned |
-| `POST /api/translate` | Translate a word, sentence or paragraph | Planned |
+| `POST /api/help` | Meaning of a word; explain, simplify or summarise a sentence or paragraph | Built; page summary and catch-up planned |
+| `POST /api/translate` | Translate a sentence or paragraph | Built |
 | `POST /api/moods` | Mood of up to 10 paragraphs | Planned |
 | `POST /api/voice` | A recording becomes a command or an answer | Planned |
 | `POST /api/recall` | Create or check recall questions | Planned |
 | `/api/books` and the paths under it | Upload, scan and narrate a book saved on the server | Built; to be removed |
 
 `/test` appears only when `REBOUND_TEST=1`. It lists every saved book, so it must never be on for a public server.
+
+## Help with words and text
+
+`static/help.js` asks the questions and saves every answer in IndexedDB, so asking again is free. A word is sent with its sentence and paragraph only. When that is not enough, the answer is marked `unsure` and the reader sees "I can't tell from this page". The main reader uses it for word meanings and page summaries; the test page has the rest.
+
+## The book
+
+`static/book.js` draws the real book with WebGL2: a cloth cover with the book's own title, paper that bends, a desk and five lights. It began as `design/rebound-real-book.html`. `app.js` gives it the sentences; it reports page turns and taps.
+
+- **Splitting:** each word is measured once, then the whole book is split with arithmetic. A new text size splits it again and returns to the same sentence. A sentence moves whole to the next page when that leaves a gap of under three lines; otherwise it runs on.
+- **Drawing:** only pages within one turn are drawn ahead, and far ones are deleted.
+- **Narration:** the audio's `ended` event turns the page, and the voice waits for it to land. If a sentence runs over a page, the audio's position turns it.
+- **Keyboards and screen readers:** the canvas is hidden from them. `#story` holds the text of the pages on show as real, focusable sentences.
+- **Less motion:** pages change at once, and the light stays still.
+- **Fallback:** without WebGL2, in high-contrast mode, or if 3D stops, the plain reader appears at the same place. It lays the story out as a row of page-sized columns.
+
+Place and highlights are saved in the browser under the book's ID, as sentence positions.
 
 ## Book data
 

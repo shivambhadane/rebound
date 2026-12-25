@@ -12,7 +12,7 @@ Turns a scan of a Marathi, Hindi or English book page into a clean page to read 
 
 - The release goes to Vercel: the browser opens and keeps books (PDF.js, IndexedDB); the server holds the key and stores nothing.
 - Moving there is in progress. `static/pdf.js`, `/api/text` and `/api/pages` are the new way. `static/app.js` still uses `/api/books`, which saves on the server. Move `static/` to `public/` before the first Vercel release.
-- The owner is working on the reader's UI. Do not rework `static/index.html`, `style.css` or `app.js` without being asked.
+- The book follows `docs/design/rebound-real-book.html` and lives in `static/book.js`; the other screens follow `docs/design/co/design-reference/`. Do not rework `static/index.html`, `style.css` or `app.js` without being asked.
 - Plain HTML, CSS and JavaScript. No build step, framework or database. PDF.js is copied into `static/vendor/`.
 - Never commit anything from `testingbooks/`.
 
@@ -31,7 +31,7 @@ Turns a scan of a Marathi, Hindi or English book page into a clean page to read 
 - Every feature works by keyboard and screen reader: visible focus, named controls, 4.5:1 text contrast, 44px targets, reduced motion respected.
 - Never use colour alone to show state.
 - Space plays and pauses, except when a button or link has focus.
-- Colours are variables at the top of `static/style.css`. Stories use Tiro; controls use Mukta.
+- Colours are variables at the top of `static/style.css`. Stories use Tiro, controls Google Sans and headings Host Grotesk; Mukta covers Hindi and Marathi labels.
 
 ## Done means
 

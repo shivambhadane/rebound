@@ -2,7 +2,7 @@
 
 A book you want to finish: real pages, warm light, and controls that stay out of the text.
 
-**The current screen does not match this yet.** It uses an earlier look: green cloth, a red thread, and Mukta for controls. The approved design is described below, but its colour values and layouts are not in this repo.
+The approved screens, colours and sizes are in [design/co/design-reference](design/co/design-reference/README.md). The landing, Add, waiting and Reader screens now use them. The colours are at the top of `static/style.css`.
 
 ## The look
 
@@ -38,19 +38,28 @@ No paper is pure white, in any light.
 
 - [x] Add a book
 - [x] Progress and failure
+- [x] Reader: a real 3D book on a desk, one page at a time on a phone
+- [x] Page turn, with buttons, keys, dragging and swiping
+- [x] Five lights and text size
+- [x] Help for a word and the pages on show
+- [x] Highlights
 - [x] Clean page beside its original
-- [x] Narration bar
-- [ ] Page turn, with buttons, keys and dragging
-- [ ] Five lights and text size
-- [ ] Help for a word, sentence, paragraph and page
-- [ ] Highlights, notes and saved words
-- [ ] Dark listening screen
-- [ ] Recall questions
-- [ ] First screen with the sample book
+- [ ] Help for a sentence or paragraph
+- [x] Landing page
+- [x] Sample story to read (its voice is not recorded yet)
+- [ ] Eyes-free screen
+- [ ] Notes and saved words
+- [ ] Recall questions (not designed yet)
 
-Built screens still need the new look.
+The reader now follows [design/rebound-real-book.html](design/rebound-real-book.html). It replaces the flat page turn and the framed book in the design README. The framed book is still used when 3D cannot start.
 
-## Still needed
+## Where the app differs from the pictures
 
-- [ ] Colour values for blue, amber and the five lights
-- [ ] The approved layouts, as pictures or a link
+| Change | Why |
+| --- | --- |
+| The spoken sentence is also underlined | Colour is never the only sign |
+| Phones have round page buttons and a Help button | The picture had no way to turn a page or open help |
+| "Original" is in the header, where "Eyes-free mode" will also go | Eyes-free mode is not built, and a dead button would mislead |
+| On short laptop screens the book is 420px tall at least, not 610px | The controls stay close to the page |
+| The landing page leaves out asking questions, mood in the voice, eyes-free mode and recall questions | They are not built. Add each one back when it works |
+| The Add screen says 20 MB and 20 pages, and does not say the file stays only in the browser | That is what is true today |
