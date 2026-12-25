@@ -1,89 +1,248 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-light="lamp">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rebound</title>
-  <meta name="description" content="Turn a scanned book page into a clean page you can read and hear.">
-  <meta name="theme-color" content="#1d3b2f">
+  <meta name="description" content="Turn a PDF or photo into a book you can read and hear.">
+  <meta name="theme-color" content="#fbfcf7">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/TiroDevanagariMarathi-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/GoogleSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <p id="announce" class="hidden-text" role="status"></p>
 
-  <!-- Add a book -->
-  <main id="add" class="sheet">
-    <h1>Rebound</h1>
-    <p class="lead">Turn a scanned page into a clean one you can read and hear.</p>
-    <form id="add-form" novalidate>
-      <fieldset>
-        <legend>What language is it in?</legend>
-        <div class="choices">
-          <label><input type="radio" name="language" value="mr-IN" checked><span lang="mr">मराठी</span></label>
-          <label><input type="radio" name="language" value="hi-IN"><span lang="hi">हिन्दी</span></label>
-          <label><input type="radio" name="language" value="en-IN"><span>English</span></label>
+  <!-- Landing page -->
+  <div id="home" class="plain" hidden>
+    <header>
+      <span class="brand">Rebound</span>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a><a href="#read">Read</a><a href="#listen">Listen</a><a href="#remember">Remember</a>
+      </nav>
+      <a class="main-button" href="#add">Add your PDF</a>
+    </header>
+    <main>
+      <section class="hero">
+        <h1 tabindex="-1">Your PDFs, finally a book.</h1>
+        <p>Not everyone can buy every book. Rebound gives your soft copies real pages, warm light and a storyteller’s voice, so you want to keep reading.</p>
+        <div class="row">
+          <a class="main-button" href="#sample">Open the sample story</a>
+          <a class="line-button" href="#add">Add your own PDF</a>
         </div>
-      </fieldset>
-      <label class="drop" id="drop">
-        <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-               aria-describedby="file-help">
-        <span id="file-name">Choose a PDF or photo</span>
-        <small id="file-help">PDF, JPG or PNG. Up to 20 MB and 20 pages.</small>
-      </label>
-      <p id="add-error" class="error" role="alert"></p>
-      <button class="main-button" id="add-button">Make it readable</button>
-      <p class="note">Add only books you have the right to use. Pages are sent to Sarvam to be read and narrated.</p>
-    </form>
-  </main>
+      </section>
+
+      <section class="try" aria-label="Try the reading lights">
+        <div class="tiles" aria-hidden="true"></div>
+        <div class="lights" role="group" aria-label="Reading light">
+          <button data-choice="morning"><i></i>Morning window</button>
+          <button data-choice="shade"><i></i>Afternoon shade</button>
+          <button data-choice="lamp"><i></i>Evening lamp</button>
+          <button data-choice="candle"><i></i>Candle</button>
+          <button data-choice="moon"><i></i>Moonlight</button>
+        </div>
+        <div class="compare">
+          <div class="pdf" role="img" aria-label="The same page as a plain PDF: small grey text on bright white">
+            <p><span>lamp-story-final(2).pdf</span><span>1 / 214</span><span>67%</span></p>
+            <div><b>The Book Under the Lamp</b><br>There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’<br><br>She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.</div>
+          </div>
+          <div class="paper">
+            <h2>The Book Under the Lamp</h2>
+            <p>There was an old book in Grandfather’s trunk. <mark>Its pages had yellowed and its binding had come loose.</mark> Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="how">
+        <div class="how-top">
+          <div>
+            <h2>Watch a PDF become a book.</h2>
+            <p>Press the button, or pick any step to see what happens there.</p>
+          </div>
+          <button class="main-button" id="follow">Follow a page</button>
+        </div>
+        <div class="how-body">
+          <div class="flow">
+            <button aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><b>You add a PDF</b><span>A photo works too</span></button>
+            <button aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg><b>Sarvam reads it</b><span>Line by line, in order</span></button>
+            <button aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/></svg><b>It becomes a book</b><span>Clean type, real pages</span></button>
+            <button aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16 9c1.5 1.7 1.5 4.3 0 6M19 6.5c3 3 3 8 0 11"/></svg><b>It tells the story</b><span>Each line lights up</span></button>
+          </div>
+          <div class="preview">
+            <p id="preview" data-step="3">There was an old book in Grandfather’s trunk. <mark>Its pages had yellowed and its binding had come loose.</mark> She read the first sentence, and the lamp in the room grew a little brighter.</p>
+            <p id="preview-note" role="status"></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="read" class="split">
+        <div>
+          <h2>Tap the word that stopped you.</h2>
+          <p>See what it means in that sentence, in easy words. Or ask for a short summary of the page. You never leave the book.</p>
+        </div>
+        <div class="examples">
+          <div>
+            <p class="quote">The window opened by itself. Meera <mark>faltered.</mark> Then she turned the page.</p>
+            <div class="card"><b>faltered</b><p>stopped for a moment because she was unsure</p></div>
+          </div>
+          <div>
+            <p class="quote"><mark>She read the first sentence, and the lamp in the room grew a little brighter.</mark></p>
+            <div class="card"><b>Highlighted</b><p>Kept in your list, one tap from its page.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="listen">
+        <h2>Now close your eyes.</h2>
+        <div>
+          <p>A storyteller reads the page aloud. The line being spoken lights up, and the pages turn by themselves.</p>
+          <p>Start from any sentence, pause with the Space key, and carry on when you are ready.</p>
+        </div>
+      </section>
+
+      <section id="remember" class="split">
+        <div>
+          <h2>Keep the story with you.</h2>
+          <p>Your highlights stay in one list, and the book opens where you stopped.</p>
+        </div>
+        <ul>
+          <li>“Read this book aloud.”</li>
+          <li>“Don’t be afraid, I am right here.”</li>
+          <li>“This time, she was not alone.”</li>
+        </ul>
+      </section>
+
+      <section class="last">
+        <h2>Which PDF will you finally finish?</h2>
+        <a class="main-button" href="#sample">Open the sample story</a>
+        <p>No account needed.</p>
+      </section>
+    </main>
+    <footer>
+      <p>Built by Shivam Bhadane for the Sarvam Year-End Hackathon.</p>
+      <p>Pages and voice are sent to Sarvam for processing.</p>
+    </footer>
+  </div>
+
+  <!-- Add a book -->
+  <div id="add" class="plain" hidden>
+    <header><a href="#" class="brand" aria-label="Rebound: home">Rebound</a></header>
+    <main class="halves">
+      <section class="pitch">
+        <h1 tabindex="-1">Turn your PDF into a book.</h1>
+        <ol>
+          <li>Choose a PDF, or a clear photo of a page.</li>
+          <li>Pick the language it is written in.</li>
+          <li>Open it, turn the pages, or just listen.</li>
+        </ol>
+        <a class="line-button" href="#sample">Open the sample story instead</a>
+      </section>
+      <section class="form-side">
+        <form id="add-form" class="card" novalidate>
+          <label class="field" for="file">PDF or photo</label>
+          <div class="drop" id="drop">
+            <p>Drop a file here, or choose one</p>
+            <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                   aria-describedby="file-help">
+          </div>
+          <p class="note" id="file-help">PDF, JPG or PNG, up to 20 MB and 20 pages.</p>
+          <fieldset>
+            <legend class="field">What language is the book in?</legend>
+            <div class="choices">
+              <label><input type="radio" name="language" value="en-IN" checked><span>English</span></label>
+              <label><input type="radio" name="language" value="hi-IN"><span>Hindi</span></label>
+              <label><input type="radio" name="language" value="mr-IN"><span>Marathi</span></label>
+            </div>
+          </fieldset>
+          <button class="main-button" id="add-button">Open as a book</button>
+          <p id="add-error" class="error" role="alert"></p>
+          <p class="note">Use books you have the right to use. Your file is sent to Sarvam to be read.</p>
+        </form>
+      </section>
+    </main>
+  </div>
 
   <!-- Working, or what to try next -->
-  <main id="wait" class="sheet" hidden>
-    <h1 id="wait-title" tabindex="-1">Reading your page</h1>
-    <p id="wait-text" class="lead"></p>
-    <progress id="wait-bar" aria-label="Scan progress"></progress>
-    <a class="main-button" id="wait-again" href="#" hidden>Add another file</a>
-  </main>
+  <div id="wait" class="plain" hidden>
+    <header><a href="#" class="brand" aria-label="Rebound: home">Rebound</a></header>
+    <main class="pitch">
+      <h1 id="wait-title" tabindex="-1">Reading your page</h1>
+      <p id="wait-text"></p>
+      <progress id="wait-bar" aria-label="Scan progress"></progress>
+      <a class="main-button" id="wait-again" href="#add" hidden>Add another file</a>
+    </main>
+  </div>
 
   <!-- Read and listen -->
   <div id="reader" hidden>
     <header>
-      <a href="#" class="brand" aria-label="Rebound: add another book">Rebound</a>
-      <button id="original-button" aria-expanded="false" aria-controls="original">Show original</button>
+      <a href="#" class="brand" aria-label="Rebound: home">Rebound</a>
+      <p id="book-title"></p>
+      <button id="original-button" aria-expanded="false" aria-controls="original">Original</button>
+      <button id="help-button" aria-expanded="false" aria-controls="help">Help</button>
     </header>
-    <main id="spread">
-      <figure id="original" hidden>
-        <img id="original-image" alt="">
-        <figcaption id="original-note"></figcaption>
-      </figure>
-      <article class="sheet" id="page" aria-label="Clean page">
-        <p id="book-title"></p>
-        <p id="book-notice" class="notice" hidden></p>
-        <div id="story" tabindex="-1"></div>
-        <p id="page-number"></p>
-      </article>
+    <main id="desk">
+      <div id="room">
+        <div class="tiles" aria-hidden="true"></div>
+        <p id="book-notice" class="card" hidden></p>
+        <div id="spread">
+          <figure id="original" hidden>
+            <img id="original-image" alt="">
+            <figcaption id="original-note"></figcaption>
+          </figure>
+          <div id="stage"><canvas id="paper" aria-hidden="true"></canvas></div>
+          <div id="frame">
+            <article id="book" aria-label="Book pages">
+              <div id="story" class="story" tabindex="-1"></div>
+              <p class="number left" id="number-left"></p>
+              <p class="number right" id="number-right"></p>
+            </article>
+          </div>
+        </div>
+        <div id="phone-pages">
+          <button class="round turn-back" aria-label="Previous page">‹</button>
+          <button class="line-button paper-sound"></button>
+          <button class="round turn-on" aria-label="Next page">›</button>
+        </div>
+      </div>
+      <aside id="help" aria-label="Help with this page" tabindex="-1">
+        <div class="tabs" role="group" aria-label="What to show">
+          <button data-tab="word" aria-pressed="true">Word</button>
+          <button data-tab="page" aria-pressed="false">This page</button>
+          <button data-tab="marks" aria-pressed="false">Highlights</button>
+        </div>
+        <div id="panel"></div>
+        <button id="mark" class="line-button">Highlight line</button>
+        <button id="help-close" class="line-button">Close help</button>
+      </aside>
     </main>
     <footer>
       <p id="audio-message" role="alert"></p>
-      <nav aria-label="Pages and narration">
-        <button id="page-back" aria-label="Previous page">‹</button>
-        <button id="sentence-back" aria-label="Previous sentence">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
-        </button>
-        <button id="play" aria-keyshortcuts="Space">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4v16l13-8z"/></svg>
-          <span id="play-label">Listen</span>
-        </button>
-        <button id="sentence-next" aria-label="Next sentence">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
-        </button>
-        <button id="page-next" aria-label="Next page">›</button>
-      </nav>
+      <div class="row">
+        <button class="line-button turn-back">Previous page</button>
+        <button id="phone-light" class="line-button">Light</button>
+        <button id="play" class="main-button" aria-keyshortcuts="Space">Listen</button>
+        <div id="steps" role="group" aria-label="Sentences on these pages"></div>
+        <button id="phone-size" class="line-button">Text size</button>
+        <button class="line-button turn-on">Next page</button>
+      </div>
+      <div class="row" id="looks">
+        <div class="lights" role="group" aria-label="Reading light">
+          <button data-choice="morning"><i></i>Morning window</button>
+          <button data-choice="shade"><i></i>Afternoon shade</button>
+          <button data-choice="lamp"><i></i>Evening lamp</button>
+          <button data-choice="candle"><i></i>Candle</button>
+          <button data-choice="moon"><i></i>Moonlight</button>
+        </div>
+        <button class="line-button paper-sound"></button>
+        <button id="smaller" class="round" aria-label="Smaller text">A−</button>
+        <button id="larger" class="round" aria-label="Larger text">A+</button>
+      </div>
     </footer>
   </div>
 
-  <noscript><p class="sheet">Rebound needs JavaScript to show and narrate your book.</p></noscript>
+  <noscript><p>Rebound needs JavaScript to show and narrate your book.</p></noscript>
   <script src="app.js" type="module"></script>
+  <script src="home.js" type="module"></script>
 </body>
 </html>

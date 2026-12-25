@@ -1,0 +1,12 @@
+{
+  "id": "sample", "title": "The Book Under the Lamp", "language": "en-IN", "status": "ready", "voice": false,
+  "pages": [
+    { "number": 1, "paragraphs": [
+      { "kind": "title", "sentences": ["The Book Under the Lamp"] },
+      { "kind": "text", "sentences": ["There was an old book in Grandfather’s trunk.", "Its pages had yellowed and its binding had come loose.", "Meera opened it gently.", "Inside, someone had written in pencil, ‘Read this book aloud.’"] },
+      { "kind": "text", "sentences": ["She read the first sentence, and the lamp in the room grew a little brighter.", "At the second, the window opened by itself.", "Meera faltered.", "Then she turned the page."] },
+      { "kind": "text", "sentences": ["The next page held only one line.", "‘Don’t be afraid, I am right here.’", "Meera knew that handwriting.", "It was Grandfather’s."] },
+      { "kind": "text", "sentences": ["Outside, it began to rain.", "She held the book to her chest, then started again from the very first page.", "This time, she was not alone."] }
+    ] }
+  ]
+}
