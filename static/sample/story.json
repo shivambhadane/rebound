@@ -1,5 +1,5 @@
 {
-  "id": "sample", "title": "The Book Under the Lamp", "language": "en-IN", "status": "ready", "voice": false,
+  "id": "sample", "title": "The Book Under the Lamp", "language": "en-IN", "status": "ready",
   "pages": [
     { "number": 1, "paragraphs": [
       { "kind": "title", "sentences": ["The Book Under the Lamp"] },
