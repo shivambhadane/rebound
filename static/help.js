@@ -1,0 +1,81 @@
+// Ask for help with a word, sentence or paragraph. Every answer is saved on
+// the device, so asking again is instant and free.
+
+const VERSION = 3; // Raise this when answers change shape or prompts improve.
+
+let opening;
+function store() {
+  opening ??= new Promise((done, fail) => {
+    const open = indexedDB.open("rebound-help", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("answers");
+    open.onsuccess = () => done(open.result);
+    open.onerror = () => fail(open.error);
+  });
+  return opening;
+}
+
+/** Run one database request. Private windows may refuse storage; help still works. */
+async function saved(mode, run) {
+  try {
+    const answers = (await store()).transaction("answers", mode).objectStore("answers");
+    return await new Promise((done, fail) => {
+      const result = run(answers);
+      result.onsuccess = () => done(result.result);
+      result.onerror = () => fail(result.error);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+const waiting = new Map(); // Two taps on the same thing make one paid call.
+
+async function ask(path, body) {
+  const key = JSON.stringify([VERSION, path, body]);
+  const known = await saved("readonly", (answers) => answers.get(key));
+  if (known) return { ...known, saved: true };
+  if (!waiting.has(key)) {
+    waiting.set(key, send(path, body, key).finally(() => waiting.delete(key)));
+  }
+  return { ...(await waiting.get(key)), saved: false };
+}
+
+async function send(path, body, key) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Rebound could not be reached. Check your connection and try again.");
+  }
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.message || "I couldn't get that. Please try again.");
+  await saved("readwrite", (answers) => answers.put(answer, key));
+  return answer;
+}
+
+/** { unsure, meaning, why, simpler, translation? } */
+export function meaning({ word, sentence, paragraph, language, helpLanguage }) {
+  return ask("/api/help", {
+    action: "meaning", text: word, sentence, paragraph, language, help_language: helpLanguage,
+  });
+}
+
+/** action is explain, simplify or summarise. Returns { unsure, answer }. */
+export function help({ action, text, paragraph, language, helpLanguage }) {
+  return ask("/api/help", { action, text, paragraph, language, help_language: helpLanguage });
+}
+
+/** { answer } */
+export function translate({ text, language, helpLanguage }) {
+  return ask("/api/translate", { text, language, help_language: helpLanguage });
+}
+
+/** Split a sentence into { text, isWord } pieces, so that each word can be tapped. */
+export function words(sentence, language) {
+  const pieces = new Intl.Segmenter(language, { granularity: "word" }).segment(sentence);
+  return [...pieces].map(({ segment, isWordLike }) => ({ text: segment, isWord: Boolean(isWordLike) }));
+}

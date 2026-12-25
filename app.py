@@ -9,6 +9,7 @@ import threading
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4
 
 import pypdfium2 as pdfium
@@ -231,6 +232,70 @@ def clean_text(body: Pages):
     Send a page with its neighbours, so repeated headers can be recognised.
     """
     return {"pages": text.build_pages([page.model_dump() for page in body.pages])}
+
+
+class HelpRequest(BaseModel):
+    action: Literal["meaning", "explain", "simplify", "summarise"]
+    text: str = Field(min_length=1, max_length=5_000)
+    sentence: str = Field("", max_length=1_000)
+    paragraph: str = Field("", max_length=5_000)
+    language: str
+    help_language: str
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5_000)
+    language: str
+    help_language: str
+
+
+def check_help(body: HelpRequest | TranslateRequest) -> None:
+    if body.language not in sarvam.LANGUAGES or body.help_language not in sarvam.LANGUAGES:
+        raise Problem(400, "Please choose one of the listed languages.")
+    if not any(c.isalnum() for c in body.text):
+        raise Problem(400, "Please choose a word or some text first.")
+
+
+def paid(call, *args):
+    """Make a Sarvam call for a web request, turning failures into reader messages."""
+    if not sarvam.has_key():
+        raise Problem(503, "This is not set up on this server yet: it needs a Sarvam API key.")
+    try:
+        return call(*args)
+    except sarvam.SarvamError as error:
+        raise Problem(429 if error.paused else 502, error.message) from None
+
+
+@app.post("/api/help")
+def get_help(body: HelpRequest):
+    """A word's meaning here, or a sentence or paragraph made easier.
+
+    unsure is true when the text sent is not enough to answer.
+    """
+    check_help(body)
+    words, paragraph = body.text.strip(), body.paragraph.strip()
+    if body.action == "meaning":
+        if len(words) > 100:
+            raise Problem(400, "Choose a shorter phrase, or ask to explain the sentence.")
+        if words not in body.sentence:
+            raise Problem(400, "That word was not found in its sentence. Please choose it again.")
+        answer = paid(
+            sarvam.explain_word, words, body.sentence, paragraph or body.sentence, body.language, body.help_language
+        )
+        if answer and body.language == body.help_language:
+            answer.pop("translation", None)
+        return {"unsure": answer is None, **(answer or {})}
+    answer = paid(sarvam.explain_text, body.action, words, paragraph or words, body.language, body.help_language)
+    return {"unsure": answer is None, **({"answer": answer} if answer else {})}
+
+
+@app.post("/api/translate")
+def translate(body: TranslateRequest):
+    check_help(body)
+    if body.language == body.help_language:
+        raise Problem(400, "This is already in that language. Choose another language for help.")
+    parts = text.in_parts(body.text, sarvam.TRANSLATE_LIMIT)
+    return {"answer": paid(sarvam.translate, parts, body.language, body.help_language)}
 
 
 def as_pdf(pictures: list[bytes]) -> bytes:

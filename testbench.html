@@ -16,6 +16,10 @@
   .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; margin-bottom: 2rem; }
   .page img { width: 100%; border: 1px solid #ccc; }
   @media (max-width: 700px) { .page { grid-template-columns: minmax(0, 1fr); } }
+  .word { cursor: pointer; } .word:hover { background: #fdeec2; } .word.on { background: #fbd87f; text-decoration: underline; }
+  .ask button { font-size: 14px; margin: 0 .3rem .3rem 0; }
+  #help-card { border: 2px solid #1f5fbf; padding: .6rem 1rem; margin: 1rem 0; position: sticky; bottom: 0; background: #fff; max-height: 45vh; overflow: auto; }
+  #help-card dt { font-weight: 600; } #help-card dd { margin: 0 0 .4rem; }
 </style>
 
 <h1>Rebound backend test</h1>
@@ -46,12 +50,19 @@
   <p>The file stays on this device. A page with real text is free. A scanned page costs about ₹0.50, only when you press the button.</p>
   <p>
     <select id="local-language" aria-label="Language of the file">
-      <option value="mr-IN">Marathi</option><option value="hi-IN">Hindi</option><option value="en-IN">English</option>
+      <option value="mr-IN">Marathi</option><option value="hi-IN">Hindi</option><option value="en-IN" selected>English</option>
     </select>
     <input type="file" id="local-file" accept=".pdf,.jpg,.jpeg,.png" aria-label="File to open in the browser">
   </p>
   <p><button id="local-back" disabled>Previous</button> <button id="local-next" disabled>Next</button> <span id="local-info" role="status"></span></p>
   <p><button id="local-scan" hidden>Read this page with Sarvam (about ₹0.50)</button></p>
+  <h3>Help with words and text</h3>
+  <p>Click a word, or select a phrase inside one sentence. A meaning or explanation should cost about 1 paisa. Translating costs ₹2 per 1,000 characters. Every answer is saved, so asking again is free.</p>
+  <p><label>Help in <select id="help-language"></select></label></p>
+  <p><label for="own-text">Or paste a paragraph to try without a file:</label><br>
+    <textarea id="own-text" rows="3" style="width:100%;font:inherit">The window opened by itself. Meera faltered. Then she picked up the lamp and went on.</textarea><br>
+    <button id="use-own">Use this text (free)</button></p>
+  <div id="help-card" role="status" hidden></div>
   <div class="page"><div><img id="local-picture" alt="The page" hidden></div><div id="local-text"></div></div>
 </section>
 
@@ -71,6 +82,7 @@
 
 <script type="module">
 import { openBook } from "/pdf.js";
+import * as helper from "/help.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text = "", className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -240,6 +252,96 @@ $("clean").onclick = async () => {
   if (ok) follow(openId);
   else $("scan-result").textContent = body.message;
 };
+/* Help with words, sentences and paragraphs */
+const HELP_LANGUAGES = {
+  "en-IN": "English", "hi-IN": "Hindi", "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada",
+  "ml-IN": "Malayalam", "od-IN": "Odia", "pa-IN": "Punjabi", "ta-IN": "Tamil", "te-IN": "Telugu",
+};
+$("help-language").replaceChildren(...Object.entries(HELP_LANGUAGES).map(([code, name]) => new Option(name, code)));
+
+let helpTurn = 0; // Only the latest question is shown.
+async function showHelp(title, run) {
+  const turn = ++helpTurn;
+  const card = $("help-card");
+  card.hidden = false;
+  card.replaceChildren(el("strong", title), el("p", "Asking…"));
+  const start = performance.now();
+  try {
+    const answer = await run();
+    const ms = performance.now() - start;
+    log(`Help: ${title.slice(0, 50)} → ${answer.saved ? "saved" : "new"} in ${seconds(ms)}`);
+    if (turn !== helpTurn) return;
+    const list = el("dl");
+    const names = { meaning: "Meaning here", why: "Why", simpler: "Simpler word", translation: "In my language", answer: "Answer" };
+    for (const [key, name] of Object.entries(names)) if (answer[key]) list.append(el("dt", name), el("dd", answer[key]));
+    if (answer.unsure) list.append(el("dd", "I can’t tell from this page."));
+    const time = `${answer.saved ? "saved, free" : "new"}, ${seconds(ms)}${ms > 4000 ? " (over 4 s)" : ""}`;
+    card.replaceChildren(el("strong", title), list, el("span", time, ms > 4000 ? "bad" : "good"));
+  } catch (error) {
+    if (turn === helpTurn) card.replaceChildren(el("strong", title), el("p", error.message, "bad"));
+  }
+}
+
+const languages = () => ({ language: $("local-language").value, helpLanguage: $("help-language").value });
+
+function askButtons(name, text, paragraph, actions) {
+  const row = el("div", `${name}: `, "ask");
+  for (const action of actions) {
+    const button = el("button", action[0].toUpperCase() + action.slice(1));
+    button.ariaLabel = `${button.textContent} this ${name.toLowerCase()}`;
+    button.onclick = () => showHelp(`${button.textContent}: ${text.slice(0, 60)}`, () => action === "translate"
+      ? helper.translate({ text, ...languages() })
+      : helper.help({ action, text, paragraph, ...languages() }));
+    row.append(button);
+  }
+  return row;
+}
+
+function helpfulParagraph(p) {
+  const paragraph = p.sentences.join(" ");
+  const box = el("div");
+  const block = el(p.kind === "title" ? "h3" : "p");
+  block.lang = $("local-language").value;
+  const forSentence = el("div");
+  const choose = (word, sentence) => {
+    forSentence.replaceChildren(askButtons("Sentence", sentence, paragraph, ["explain", "simplify", "translate"]));
+    showHelp(word, () => helper.meaning({ word, sentence, paragraph, ...languages() }));
+  };
+  for (const sentence of p.sentences) {
+    const line = el("span");
+    for (const piece of helper.words(sentence, block.lang)) {
+      if (!piece.isWord) { line.append(piece.text); continue; }
+      const word = el("span", piece.text, "word");
+      word.onclick = () => {
+        if (!getSelection().isCollapsed) return;
+        document.querySelector(".word.on")?.classList.remove("on");
+        word.classList.add("on");
+        choose(piece.text, sentence);
+      };
+      line.append(word);
+    }
+    line.onmouseup = () => {
+      const chosen = getSelection();
+      const phrase = chosen.toString().trim();
+      if (phrase && line.contains(chosen.anchorNode) && line.contains(chosen.focusNode)) choose(phrase, sentence);
+    };
+    block.append(line, " ");
+  }
+  box.append(block, forSentence);
+  if (p.kind !== "title") box.append(askButtons("Paragraph", paragraph, paragraph, ["explain", "summarise", "translate"]));
+  return box;
+}
+
+$("use-own").onclick = async () => {
+  localTurn++;
+  const answer = await call("/api/text", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pages: [{ number: 1, blocks: [{ text: $("own-text").value }] }] }),
+  });
+  if (answer.ok) showText(answer.body.pages, 1);
+  $("local-info").textContent = answer.ok ? "Using your own text." : "That text could not be used.";
+};
+
 /* 4. Open in the browser */
 let local = null;
 let localPage = 1;
@@ -247,11 +349,7 @@ let localTurn = 0; // Late answers for a page we left are ignored.
 
 function showText(pages, number) {
   const page = pages.find((p) => p.number === number);
-  const paragraphs = (page?.paragraphs || []).map((p) => {
-    const block = el(p.kind === "title" ? "h3" : "p", p.sentences.join("  ‖  "));
-    block.lang = $("local-language").value;
-    return block;
-  });
+  const paragraphs = (page?.paragraphs || []).map(helpfulParagraph);
   $("local-text").replaceChildren(...(paragraphs.length ? paragraphs : [el("p", "No text on this page.")]));
 }
 

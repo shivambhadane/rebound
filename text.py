@@ -189,3 +189,14 @@ def find_title(pages: list[dict]) -> str | None:
             if paragraph["kind"] == "title":
                 return " ".join(paragraph["sentences"])[:120]
     return None
+
+
+def in_parts(text: str, limit: int) -> list[str]:
+    """Group whole sentences into parts no longer than limit (at least MAX_SENTENCE)."""
+    parts: list[str] = []
+    for sentence in split_sentences(text):
+        if parts and len(parts[-1]) + 1 + len(sentence) <= limit:
+            parts[-1] += " " + sentence
+        else:
+            parts.append(sentence)
+    return parts
