@@ -17,20 +17,21 @@ cp -n .env.example .env     # keeps an existing .env; then paste your key into i
 .venv/bin/uvicorn app:app
 ```
 
-Open http://localhost:8000. Run one server process only (no `--workers`): locks that prevent paying twice for a clip are held in memory.
+Open http://localhost:8000.
 
-Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 characters. Each sentence is paid for once and then replayed from `data/`.
+Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 characters. Each sentence is paid for once and then replayed from your browser.
 
 ## What works today
 
 - Open the sample story without adding anything.
-- Add one PDF, JPG or PNG, up to 20 MB and 20 pages.
-- See scan progress, or what to try next if it fails.
-- Read clean text without headers, footers and page numbers, in a 3D book with paper that bends. Turn pages with buttons, keys, dragging or swiping. Press Original to see the scan.
+- Add a PDF, JPG or PNG up to 100 MB, with hundreds of pages. Text pages are free.
+- Find your books again on the Add screen, at the place you stopped, or remove them.
+- Read clean text without headers, footers and page numbers, in a 3D book with paper that bends. Turn pages with buttons, keys, dragging or swiping. Press Original to see the page as it was.
 - Choose one of five lights and a text size. Your place, light and size are kept in this browser.
-- Tap a word to see what it means in that sentence, or summarise the pages you can see.
+- Tap a word to see what it means in that sentence. Explain, simplify or translate a line or a paragraph, or summarise the pages you can see. Help can be in English or any of 10 Indian languages.
+- Hear a word or an answer aloud, in English, Hindi or Marathi.
 - Highlight lines and find them again in one list.
-- Listen from any sentence. The spoken sentence is tinted and underlined, and the pages turn by themselves.
+- Listen from any sentence, at 0.75 to 2 times the speed. The spoken sentence is tinted and underlined, and the pages turn by themselves.
 
 | Key | Action |
 | --- | --- |
@@ -44,39 +45,52 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 
 ## Planned, not working yet
 
-- A voice for the sample story
 - Reading without seeing: control by voice, touch or keyboard
-- Explaining, simplifying and translating a sentence or paragraph in the reader (they can be tried on the test page)
 - Notes on highlights, and recall questions
 - Eight more Indian languages
 
-## Reading in the browser (new)
+## Where your book goes
 
-A PDF page with real text is read on the device, free. A scanned page, a photo, or text a font has damaged goes to Sarvam as a picture. Try it in section 4 of the test page. The main reader screen does not use this yet.
+The file, its text and its narration stay in your browser. The server keeps nothing.
+
+- **A page with real text** is read on your device, free. The server tidies the text and forgets it.
+- **A scanned page, a photo, or text damaged by an old font** is sent to Sarvam as a picture, up to three pages at a time, as you reach it.
+- **A line you ask to hear or explain** is sent to Sarvam once. The answer is then kept in your browser.
+
+## Spending limits
+
+| Limit | Amount |
+| --- | --- |
+| Everyone together, each day | ₹100, or the amount in `REBOUND_DAY_RUPEES` |
+| Each visitor, each day, on a public server | 6 scanned pages, 15,000 letters of narration, 200 questions, 10,000 letters of translation |
+
+To stop every paid call, set `REBOUND_PAID=off`, or set the key `rebound:off` to `1` in the online counter, which works at once. A public server also needs that counter (Upstash Redis). Without it, no paid calls are made. The counter holds only daily numbers under a scrambled visitor code, for two days.
 
 ## Known limits
 
 - Some Hindi and Marathi PDFs give damaged text, so their pages are scanned and cost money.
 - Numbered lists can split after the number.
-- **Do not put this version on a public address.** Spending limits, visitor limits and 24-hour deletion are not built yet.
-- Real Sarvam calls have been tried on one 4-page English PDF, with 9 sentences narrated. Marathi and Hindi pages, photos, and page pictures sent from the browser have not been tried with real calls. The automated tests use simulated replies.
-- A sentence that runs across two pages is read as two parts.
+- **Do not put this version on a public address.** It has not been moved to Vercel yet. The limits below are built, but have not been tried with a real online counter.
+- Real Sarvam calls have been tried on one 4-page English PDF and on one made-up page photo each in English, Hindi and Marathi. The automated tests use simulated replies.
+- Clearing the browser's data removes your books, and a book added on one device is not on another.
 
 ## Files
 
 | File | Job |
 | --- | --- |
-| `app.py` | Routes, validation and saved files |
+| `app.py` | Routes and validation |
+| `limits.py` | Daily limits and the off switch for paid calls |
 | `sarvam.py` | Every call to Sarvam |
 | `text.py` | Page cleaning and sentence splitting |
 | `testbench.py`, `testbench.html` | The backend test page |
+| `static/library.js` | Keeps books, files and narration in the browser |
+| `static/shelf.js` | Turns a file into a book, and reads scans as they are needed |
 | `static/book.js` | Draws the 3D book |
 | `static/pdf.js` | Reads PDFs and photos in the browser (PDF.js, Apache 2.0) |
 | `static/help.js` | Asks for help with words and text, and saves the answers |
 | `static/home.js` | The steps shown on the landing page |
 | `static/sample/` | The sample story |
 | `static/` | The landing page and the reader |
-| `data/` | Uploaded books and audio; never committed |
 
 The architecture, design, decisions and test results are in [docs/](docs/README.md).
 
@@ -86,7 +100,7 @@ The architecture, design, decisions and test results are in [docs/](docs/README.
 REBOUND_TEST=1 .venv/bin/uvicorn app:app --reload
 ```
 
-Open http://localhost:8000/test. It shows timings, the raw scan beside the clean text, and whether each clip was new or saved. It lists every saved book, so never set `REBOUND_TEST` on a public server.
+Open http://localhost:8000/test. It checks bad requests, opens a file page by page and tries every kind of help. Never set `REBOUND_TEST` on a public server.
 
 ## Test it
 

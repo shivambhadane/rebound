@@ -44,7 +44,7 @@ No paper is pure white, in any light.
 - [x] Help for a word and the pages on show
 - [x] Highlights
 - [x] Clean page beside its original
-- [ ] Help for a sentence or paragraph
+- [x] Help for a line or paragraph, and the language of the help
 - [x] Landing page
 - [x] Sample story to read (its voice is not recorded yet)
 - [ ] Eyes-free screen
@@ -62,4 +62,3 @@ The reader now follows [design/rebound-real-book.html](design/rebound-real-book.
 | "Original" is in the header, where "Eyes-free mode" will also go | Eyes-free mode is not built, and a dead button would mislead |
 | On short laptop screens the book is 420px tall at least, not 610px | The controls stay close to the page |
 | The landing page leaves out asking questions, mood in the voice, eyes-free mode and recall questions | They are not built. Add each one back when it works |
-| The Add screen says 20 MB and 20 pages, and does not say the file stays only in the browser | That is what is true today |

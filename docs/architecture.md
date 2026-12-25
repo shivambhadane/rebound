@@ -1,6 +1,6 @@
 # Architecture
 
-The browser opens and keeps the book. A small FastAPI server holds the Sarvam key, makes the paid calls and stores nothing. The move to this design has started and is not finished.
+The browser opens and keeps the book. A small FastAPI server holds the Sarvam key, makes the paid calls and stores nothing.
 
 ## Design for release
 
@@ -29,41 +29,47 @@ flowchart TB
 
 1. The reader opens a PDF or photo. The file stays on the device.
 2. `pdf.js` checks the page for text. It needs a scan if under 60% of the letters are in the chosen script, over 1% of the characters are damaged, or it is a picture with almost no text.
-3. **Good text** goes to `/api/text` with the pages on either side, so repeated headers can be spotted. This is free and never reaches Sarvam.
-4. **Anything else** goes to `/api/pages` as a picture, and Document AI reads it.
+3. **Good text** goes to `/api/text`, 20 pages at a time with two neighbours on each side, so repeated headers can be spotted. This is free and never reaches Sarvam.
+4. **Anything else** waits as an unread scan. When the reader is within two pages of it, up to three pages go to `/api/pages` as pictures, and Document AI reads them. Empty pages are never sent. In a book that is mostly text, a page with only a picture is not sent unless the reader asks.
 5. Both ways use `text.py`, which removes headers, footers, footnotes and page numbers, then splits the sentences.
 
 ## What is built
 
 | Part | Now | At release |
 | --- | --- | --- |
-| Opening a file | The main reader uploads it; the test page opens it in the browser | Always in the browser |
-| Books and audio | Saved on the server in `data/` | Saved in IndexedDB |
+| Opening a file, keeping books and audio | In the browser | The same |
 | Sarvam products | Document AI, Bulbul, 105B and Translate | All six |
 | Languages | Marathi, Hindi, English | 10 Indian languages and English |
 | Web files | `static/` | `public/`, on Vercel |
-| Limits on paid calls | None | Daily limits and an off switch |
+| Limits on paid calls | Built, with a pretend counter in the tests | The same, with a real Upstash counter |
 
 ## API
 
 | Method and path | Purpose | State |
 | --- | --- | --- |
-| `POST /api/text` | Clean text taken from a PDF, up to 5 pages | Built |
+| `POST /api/text` | Clean text taken from a PDF, up to 24 pages | Built |
 | `POST /api/pages` | Send up to 3 page pictures to be read | Built |
 | `GET /api/pages/{job_id}` | Working, failed or the clean pages | Built |
-| `POST /api/speech` | Audio for one sentence | Planned |
-| `POST /api/help` | Meaning of a word; explain, simplify or summarise a sentence or paragraph | Built; page summary and catch-up planned |
+| `POST /api/speech` | Audio for one sentence | Built |
+| `POST /api/help` | Meaning of a word; explain, simplify or summarise a line, paragraph or page | Built; catch-up planned |
 | `POST /api/translate` | Translate a sentence or paragraph | Built |
 | `POST /api/moods` | Mood of up to 10 paragraphs | Planned |
 | `POST /api/voice` | A recording becomes a command or an answer | Planned |
 | `POST /api/recall` | Create or check recall questions | Planned |
-| `/api/books` and the paths under it | Upload, scan and narrate a book saved on the server | Built; to be removed |
 
-`/test` appears only when `REBOUND_TEST=1`. It lists every saved book, so it must never be on for a public server.
+`/test` appears only when `REBOUND_TEST=1`. Keep it off on a public server.
 
 ## Help with words and text
 
-`static/help.js` asks the questions and saves every answer in IndexedDB, so asking again is free. A word is sent with its sentence and paragraph only. When that is not enough, the answer is marked `unsure` and the reader sees "I can't tell from this page". The main reader uses it for word meanings and page summaries; the test page has the rest.
+`static/help.js` asks the questions and saves every answer in IndexedDB, so asking again is free. A word is sent with its sentence and paragraph only. When that is not enough, the answer is marked `unsure` and the reader sees "I can't tell from this page". 
+
+- **Explain** sends only a little of the text before the line, and **simplify** sends the line alone, so an answer cannot run on into the rest of the story.
+- **Summaries** are asked for as a start, a middle and an end, so the end is not lost.
+- An answer that cannot be used is asked for once more, with more freedom.
+
+## Limits
+
+`limits.py` counts before every paid call and gives the count back if the call fails. A public server counts in Upstash Redis, because each request may reach a new copy of the app. If the counter is missing or does not answer, no paid call is made. Visitors are told apart by a code made from their address, the day and a secret, so the address is not stored. A laptop counts in memory, and only the daily total applies.
 
 ## The book
 
@@ -76,11 +82,14 @@ flowchart TB
 - **Less motion:** pages change at once, and the light stays still.
 - **Fallback:** without WebGL2, in high-contrast mode, or if 3D stops, the plain reader appears at the same place. It lays the story out as a row of page-sized columns.
 
-Place and highlights are saved in the browser under the book's ID, as sentence positions.
-
 ## Book data
 
-The browser will keep each book as a title, language, reading place, chapters, paragraphs and marks. A paragraph holds its page, mood and sentences. Every feature uses the sentence ID, so the highlight, voice, notes and place stay together.
+`static/library.js` keeps three stores in IndexedDB: books, files and clips. If the browser refuses, the book lasts until the page is closed, and the reader is told.
+
+- **Book:** ID, title, language and pages. Each page has a number, a state (`read`, `scan`, `picture`, `blank` or `failed`) and its paragraphs. The ID comes from the file's contents and language, so adding the same file again opens the same book.
+- **Sentences:** `compose()` in `static/shelf.js` turns the pages into one list and joins a sentence that runs across two pages. A sentence's key is its page and its number there. Places and highlights are saved by key, so they stay right when scans arrive in the middle.
+- **Scans in progress:** the job is saved with the book, so closing the page does not pay twice.
+- **Clips:** named by their text, language and voice version. Raise `VOICE` when a voice changes.
 
 ## Safety
 
