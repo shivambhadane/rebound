@@ -1,0 +1,1676 @@
+// The real book: paper that bends, on a desk, in one of five lights. Drawn with WebGL2.
+// It started as docs/design/rebound-real-book.html. app.js gives it sentences and hears about turns and taps.
+//
+// Openings are counted from the cover: 0 is the closed book, 1 shows page 0 on the right,
+// 2 shows pages 1 and 2, and so on. Pages are counted from 0.
+
+const LIGHTS = {
+  morning: {
+    name: "Morning window",
+    paper: "#f7f0e1",
+    ink: "#2b2520",
+    mark: "#f2d98a",
+    pen: "#b9cf95",
+    sun: [-0.62, 0.42, 0.82],
+    sunCol: [1.0, 0.95, 0.84],
+    sky: [0.8, 0.88, 1.0],
+    wood: 1.25,
+    pool: 0,
+    kind: 1,
+  },
+  shade: {
+    name: "Afternoon shade",
+    paper: "#f1e6d2",
+    ink: "#2b2520",
+    mark: "#eacb7c",
+    pen: "#b4c98c",
+    sun: [-0.35, 0.5, 0.95],
+    sunCol: [1.0, 0.97, 0.86],
+    sky: [0.84, 0.95, 0.88],
+    wood: 1.0,
+    pool: 0,
+    kind: 2,
+  },
+  lamp: {
+    name: "Evening lamp",
+    paper: "#ebd7b4",
+    ink: "#2e2218",
+    mark: "#ddb45f",
+    pen: "#a9c07c",
+    sun: [0.52, 0.62, 0.9],
+    sunCol: [1.0, 0.94, 0.82],
+    sky: [1.0, 0.93, 0.84],
+    wood: 0.95,
+    pool: 1,
+    kind: 0,
+  },
+  candle: {
+    name: "Candle",
+    paper: "#cfa873",
+    ink: "#120904",
+    mark: "#e3be7a",
+    pen: "#a3ad5f",
+    sun: [0.78, 0.58, 0.72],
+    sunCol: [1.0, 0.84, 0.6],
+    sky: [0.95, 0.74, 0.56],
+    wood: 0.62,
+    pool: 1.7,
+    kind: 3,
+  },
+  moon: {
+    name: "Moonlight",
+    paper: "#23262b",
+    ink: "#d8cbb4",
+    mark: "#5a4a2a",
+    pen: "#35503f",
+    sun: [-0.6, 0.5, 0.8],
+    sunCol: [0.72, 0.82, 1.0],
+    sky: [0.55, 0.64, 0.95],
+    wood: 0.3,
+    pool: 0.5,
+    kind: 4,
+  },
+};
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
+  mix = (a, b, k) => a + (b - a) * k,
+  ease = (v) => {
+    v = clamp(v);
+    return v * v * (3 - 2 * v);
+  };
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const W = 100,
+  H = 128,
+  BOARD = 1.1,
+  RIM = 2.2,
+  THICK = 14; // sizes in "book units": one page is 100 wide
+const TIME = 1150; // one page turn, in milliseconds
+const COLS = 40,
+  ROWS = 14; // how finely the paper bends
+const LEFT = 11.5,
+  RIGHT = W - 11.5,
+  TOP = 17,
+  BOTTOM = H - 14; // where the text may go
+const FACE = "Tiro, Georgia, serif";
+const NO_PICK = new Float32Array(4);
+
+/* ===== Small maths ===== */
+const mul = (a, b) => {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++)
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  return o;
+};
+const norm = (v) => {
+    const m = Math.hypot(...v);
+    return v.map((x) => x / m);
+  },
+  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const look = (e, t, up) => {
+  const z = norm([e[0] - t[0], e[1] - t[1], e[2] - t[2]]),
+    x = norm(cross(up, z)),
+    y = cross(z, x);
+  return new Float32Array([
+    x[0],
+    y[0],
+    z[0],
+    0,
+    x[1],
+    y[1],
+    z[1],
+    0,
+    x[2],
+    y[2],
+    z[2],
+    0,
+    -dot(x, e),
+    -dot(y, e),
+    -dot(z, e),
+    1,
+  ]);
+};
+const persp = (f, a, n, r) => {
+  const t = 1 / Math.tan(f / 2);
+  return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0]);
+};
+const ortho = (w, h, n, f) =>
+  new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
+const lin = (h) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+
+/* ===== Shaders ===== */
+const NOISE = `
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`;
+/* The desk is drawn once into a picture when the page opens. */
+const WOOD = `in vec2 q; out vec4 o; ${NOISE}
+void main(){ vec2 p=q*vec2(640.,320.); float row=floor(p.y/64.), id=h21(vec2(row,3.7)); float off=id*400.; float len=floor((p.x+off)/420.); id=h21(vec2(row,len));
+  vec2 g=vec2((p.x+off)*.011+id*31., p.y*.085+id*17.); g.y+=(fbm(g*vec2(1.3,.8)+id*9.)-.5)*2.6;
+  float ring=abs(fract(g.y*1.15+fbm(g*vec2(.9,.4))*1.7)-.5)*2.; ring=smoothstep(.05,.95,ring);
+  float fine=fbm(vec2(p.x*.09+id*50.,p.y*3.1)), pore=smoothstep(.66,.8,vn(vec2(p.x*.16+id*70.,p.y*4.6)));
+  vec3 a=vec3(.115,.047,.018), b=vec3(.33,.157,.066); vec3 c=mix(a,b,ring*.55+fine*.5); c*=.82+.36*id; c=mix(c,c*.42,pore*.55);
+  float e=min(mod(p.y,64.),64.-mod(p.y,64.)); float jx=mod(p.x+off,420.); e=min(e,min(jx,420.-jx)); float seam=smoothstep(.0,.9,e); c*=mix(.2,1.,seam);
+  o=vec4(pow(c,vec3(1./2.2)), clamp(.35+.4*fine-.3*pore,0.,1.)*seam); }`;
+const VS = `in vec3 P; in vec3 N; in vec2 T; uniform mat4 VP, SP; uniform mat4 M; out vec3 w, n; out vec2 t; out vec4 s;
+void main(){ vec4 q=M*vec4(P,1.); w=q.xyz; n=mat3(M)*N; t=T; s=SP*(q+vec4(normalize(mat3(M)*N)*.0,0.)); gl_Position=VP*q; }`;
+const FS = `in vec3 w, n; in vec2 t; in vec4 s; out vec4 o;
+uniform int mat; uniform vec3 eye, sun, sunCol, sky, paper, ink, mark; uniform float wood, pool, time, taps, kind, flatness, lift; uniform vec2 poolAt;
+uniform sampler2D A, B, desk, shade; uniform vec4 lines[24]; uniform int nLines; uniform vec3 pen; uniform vec4 pick; uniform float sweep;
+${NOISE}
+float occl(vec3 nn){
+  vec3 c=s.xyz/s.w*.5+.5; if(c.x<0.||c.x>1.||c.y<0.||c.y>1.) return 1.;
+  float slope=clamp(1.-dot(nn,sun),0.,1.), bias=.0011+.0045*slope, r0=6.283*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float near=0., k=0.; for(int i=0;i<6;i++){ float a=r0+float(i)*2.4, r=.017*sqrt((float(i)+.5)/6.); float d=texture(shade,c.xy+r*vec2(cos(a),sin(a))).r; if(d<c.z-bias){near+=d;k+=1.;} }
+  if(k<.5) return 1.; float gap=c.z-near/k, wide=clamp(gap*.11,.0011,.02); float v=0.; 
+  for(float i=0.;i<taps;i++){ float a=r0+i*2.4, r=wide*sqrt((i+.5)/taps); v+=step(c.z-bias-r*.12,texture(shade,c.xy+r*vec2(cos(a),sin(a))).r); }
+  return v/taps; }
+float mask(vec3 p){                                  // the shape of the light: a window, leaves, or a lamp's pool
+  vec2 q=p.xy-sun.xy/sun.z*p.z; float m=1.;
+  if(kind==1.||kind==4.){ vec2 g=mat2(.94,-.34,.34,.94)*(q+vec2(28.+2.*sin(time*.12),6.)); vec2 b=smoothstep(vec2(-4.),vec2(4.),vec2(102.,120.)-abs(g)); float bars=smoothstep(2.,6.5,abs(g.x))*smoothstep(2.,6.5,abs(abs(g.y)-40.)); m=mix(kind==1.?.40:.30,1.,b.x*b.y*bars); }
+  if(kind==2.){ vec2 g=q*.026+vec2(.22*sin(time*.5),.12*sin(time*.37)); float l=fbm(g+.35*vec2(sin(time*.3+g.y*2.),0.)); m=mix(.52,1.,smoothstep(.40,.56,l)); }
+  float d=length((q-poolAt)*vec2(1.,1.12)); m*=mix(1.,.14+.86*exp(-d*d/(pool>1.2?21000.:pool>.8?34000.:52000.)),clamp(pool,0.,1.));
+  return m; }
+void main(){
+  vec3 nn=normalize(n); bool front=gl_FrontFacing; if(mat==1&&!front) nn=-nn; vec3 V=normalize(eye-w); vec3 c; float gloss=0., power=30., ao=1., thru=0.; 
+  if(mat==0){ vec4 k=texture(desk,w.xy/vec2(640.,320.)+.5); c=pow(k.rgb,vec3(2.2))*wood; gloss=.34*k.a; power=38.; vec2 e=vec2(.5,0.); nn=normalize(vec3((k.a-.5)*.05,(k.a-.5)*.09,1.)); 
+    vec2 b=max(abs(w.xy)-vec2(102.,66.),0.); }
+  else if(mat==1){
+    vec2 uv=front?t:vec2(1.-t.x,t.y); vec2 page=front?texture(A,uv,-.7).rg:texture(B,uv,-.7).rg; float m=page.x; float back=front?texture(B,vec2(1.-t.x,t.y),2.5).r:texture(A,vec2(t.x,t.y),2.5).r;
+    vec2 f=vec2(uv.x*100.,uv.y*128.); float fib=fbm(f*vec2(1.1,1.5))-.5, tooth=vn(f*7.)-.5; c=paper*(1.+fib*.08+tooth*.04);
+    float hl=0., un=0., run=0., tot=0.; for(int i=0;i<nLines;i++) tot+=lines[i].z-lines[i].x;
+    for(int i=0;i<nLines;i++){ vec4 r=lines[i]; float len=r.z-r.x; if(uv.y>r.y&&uv.y<r.w){ float to=r.x+clamp(sweep*tot-run,0.,len); float in_=smoothstep(r.x-.004,r.x,uv.x)*(1.-smoothstep(to-.012,to+.001,uv.x)); hl=max(hl,in_); un=max(un,in_*step(r.w-.0095,uv.y)*step(uv.y,r.w-.0062)); } run+=len; }
+    bool here=flatness>2.5?!front:flatness>1.5?front:flatness>.5; if(here){ c=mix(c,mark*(1.+fib*.13),hl*.92); m=max(m,un); }
+    c=mix(c,pen*(1.+fib*.13),page.y*.88);
+    c=mix(c,ink,pow(m,.6)); if(here&&uv.x>pick.x&&uv.x<pick.z&&uv.y>pick.y&&uv.y<pick.w) c=vec3(.0103,.1714,.8070); float sp=t.x*100.; ao=1.-.55*exp(-sp/2.4)*(1.-.6*lift)-.20*exp(-sp/10.)*(1.-lift);
+    vec2 ed=min(uv,1.-uv)*vec2(100.,128.); ao*=1.-.10*exp(-min(ed.x,ed.y)/.7); nn=normalize(nn+vec3(fib*.10,tooth*.07,0.)); gloss=.018; power=9.; thru=1.; c*=mix(1.,1.-back*.10,lift); }
+  else if(mat==2){ float m=t.x>=0.?texture(A,t).r:0.; vec2 f=w.xy*3.6; float wv=sin(f.x*3.14159)*sin(f.y*3.14159), sl=fbm(w.xy*.5); vec3 cl=vec3(.013,.015,.052)*(1.+.42*wv+.7*(sl-.5)); c=mix(cl,vec3(.80,.50,.14),m); nn=normalize(nn+vec3(.10*cos(f.x*3.14159),.10*cos(f.y*3.14159),0.)*(1.-m)); gloss=mix(.022,.7,m); power=mix(14.,22.,m); }
+  else if(mat==3){ float y=t.y*THICKNESS; float ln=.5+.5*sin(y*34.+vn(vec2(t.x*2.,y*6.))*3.); c=paper*(.60+.30*ln+.12*(vn(vec2(t.x*1.5,y*20.))-.5)); ao=.55+.45*smoothstep(0.,1.4,y); }
+  else { c=t.x<.5?vec3(.70,.33,.02):t.x<1.5?vec3(.62,.40,.22):t.x<2.5?vec3(.02):t.x<3.5?vec3(.45,.45,.47):vec3(.55,.13,.13); gloss=t.x>2.5&&t.x<3.5?.6:.22; power=40.; }
+  float d=dot(nn,sun), sh=d>-.05?occl(nn):0., m=mask(w), wrap=mat==1?clamp((d+.12)/1.12,0.,1.):max(d,0.);
+  float flick=kind==3.?1.+.05*sin(time*11.)*sin(time*4.3)+.03*sin(time*23.):1.;
+  float amb=kind==4.?.34:.36; vec3 L=sky*amb*ao*(.62+.38*nn.z)*mix(1.,.55+.45*m,clamp(pool,0.,1.))+sunCol*(1.-amb)/sun.z*wrap*sh*m*flick*mix(ao,1.,.35);
+  if(thru>0.&&lift>0.) L+=sunCol*vec3(.95,.62,.34)*.34*max(-d,0.)*m*lift;
+  vec3 hv=normalize(sun+V); float spec=pow(max(dot(nn,hv),0.),power)*gloss*sh*m; float fr=pow(1.-max(dot(nn,V),0.),5.);
+  vec3 col=c*L*(kind==4.&&mat==1?1.55:1.16)+spec*sunCol*(mat==0?.55:1.)+fr*sky*gloss*.10*m;
+  vec2 v=gl_FragCoord.xy; col=max(col,0.); col=col/(1.+max(max(col.r,max(col.g,col.b))-.92,0.)*.9);
+  o=vec4(pow(col,vec3(1./2.2))+(h21(gl_FragCoord.xy*.7)-.5)/255.,1.); }`.replace("THICKNESS", THICK.toFixed(1));
+function program(gl, vs, fs) {
+  const p = gl.createProgram();
+  [
+    [gl.VERTEX_SHADER, vs],
+    [gl.FRAGMENT_SHADER, fs],
+  ].forEach(([t, s]) => {
+    const o = gl.createShader(t);
+    gl.shaderSource(o, "#version 300 es\nprecision highp float;precision highp sampler2D;\n" + s);
+    gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o));
+    gl.attachShader(p, o);
+  });
+  ["P", "N", "T"].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const u = {},
+    n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const a = gl.getActiveUniform(p, i).name;
+    u[a.replace("[0]", "")] = gl.getUniformLocation(p, a);
+  }
+  return { p, u };
+}
+
+/** Start the book on a canvas, or return null when this browser cannot draw it. */
+export function createBook(view, on) {
+  const gl = view.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+  let main,
+    dark,
+    tex = {},
+    soft = false;
+
+  /* ===== Shapes ===== */
+  const grids = {}; // index lists, shared
+  function shape(v, i) {
+    const o = { vao: gl.createVertexArray(), vb: gl.createBuffer(), n: i.length };
+    gl.bindVertexArray(o.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, o.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW);
+    [
+      [0, 3, 0],
+      [1, 3, 12],
+      [2, 2, 24],
+    ].forEach(([a, n, f]) => {
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a, n, gl.FLOAT, false, 32, f);
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(i), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return o;
+  }
+  function put(o, v) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, o.vb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
+  }
+  const gridIndex = (c, r) => {
+    const i = [];
+    for (let y = 0; y < r; y++)
+      for (let x = 0; x < c; x++) {
+        const a = y * (c + 1) + x,
+          d = a + c + 1;
+        i.push(a, d, a + 1, a + 1, d, d + 1);
+      }
+    return i;
+  };
+  function box(x0, x1, y0, y1, z0, z1, art) {
+    // art: 'top' or 'none' puts the cover picture on that face
+    const v = [],
+      i = [],
+      f = (p, n, t) => {
+        const b = v.length / 8;
+        p.forEach((q, k) => v.push(...q, ...n, ...(t ? t[k] : [-1, -1])));
+        i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      };
+    f(
+      [
+        [x0, y0, z1],
+        [x1, y0, z1],
+        [x1, y1, z1],
+        [x0, y1, z1],
+      ],
+      [0, 0, 1],
+      art === "top"
+        ? [
+            [0, 1],
+            [1, 1],
+            [1, 0],
+            [0, 0],
+          ]
+        : null,
+    );
+    f(
+      [
+        [x0, y1, z0],
+        [x1, y1, z0],
+        [x1, y0, z0],
+        [x0, y0, z0],
+      ],
+      [0, 0, -1],
+    );
+    f(
+      [
+        [x0, y0, z0],
+        [x1, y0, z0],
+        [x1, y0, z1],
+        [x0, y0, z1],
+      ],
+      [0, -1, 0],
+    );
+    f(
+      [
+        [x1, y1, z0],
+        [x0, y1, z0],
+        [x0, y1, z1],
+        [x1, y1, z1],
+      ],
+      [0, 1, 0],
+    );
+    f(
+      [
+        [x1, y0, z0],
+        [x1, y1, z0],
+        [x1, y1, z1],
+        [x1, y0, z1],
+      ],
+      [1, 0, 0],
+    );
+    f(
+      [
+        [x0, y1, z0],
+        [x0, y0, z0],
+        [x0, y0, z1],
+        [x0, y1, z1],
+      ],
+      [-1, 0, 0],
+    );
+    return shape(new Float32Array(v), i);
+  }
+  function pencil() {
+    const v = [],
+      i = [],
+      S = 6,
+      R = 1.9,
+      ring = (x, r, c, nx) => {
+        for (let k = 0; k <= S * 2; k++) {
+          const a = (Math.floor(k / 2 + 0.5) * 6.2832) / S,
+            m = ((Math.floor((k + 0) / 2) + 0.5) * 6.2832) / S - (k % 2 ? 0 : 0);
+          v.push(x, r * Math.cos(a), r * Math.sin(a) + R, nx, Math.cos(m), Math.sin(m), c, 0);
+        }
+      };
+    const seg = (x0, r0, x1, r1, c) => {
+      const b = v.length / 8,
+        n = (r0 - r1) / Math.max(0.01, x1 - x0);
+      ring(x0, r0, c, n);
+      ring(x1, r1, c, n);
+      const m = S * 2 + 1;
+      for (let k = 0; k < S * 2; k++) i.push(b + k, b + k + m, b + k + 1, b + k + 1, b + k + m, b + k + m + 1);
+    };
+    seg(-48, R, 34, R, 0);
+    seg(34, R, 41, 0.6, 1);
+    seg(41, 0.6, 43.4, 0.05, 2);
+    seg(-54, R * 1.04, -48, R * 1.04, 3);
+    seg(-60, R * 0.96, -54, R * 0.96, 4);
+    seg(-60.01, 0.01, -60, R * 0.96, 4);
+    return shape(new Float32Array(v), i);
+  }
+  let S = {};
+  function build() {
+    main = program(gl, VS, FS);
+    dark = program(gl, "in vec3 P; uniform mat4 SP, M; void main(){ gl_Position=SP*M*vec4(P,1.); }", "void main(){}");
+    const wd = program(gl, "in vec3 P; out vec2 q; void main(){ q=P.xy*.5+.5; gl_Position=vec4(P.xy,0.,1.); }", WOOD);
+    S.quad = shape(
+      new Float32Array([
+        -1, -1, 0, 0, 0, 1, 0, 0, 1, -1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, -1, 1, 0, 0, 0, 1, 0, 1,
+      ]),
+      [0, 1, 2, 0, 2, 3],
+    );
+    S.desk = shape(
+      new Float32Array([
+        -640, -480, 0, 0, 0, 1, 0, 0, 640, -480, 0, 0, 0, 1, 1, 0, 640, 480, 0, 0, 0, 1, 1, 1, -640, 480, 0, 0, 0, 1, 0,
+        1,
+      ]),
+      [0, 1, 2, 0, 2, 3],
+    );
+    S.pencil = pencil();
+    const y0 = -H / 2 - RIM,
+      y1 = H / 2 + RIM;
+    S.boardR = box(0, W + RIM, y0, y1, 0, BOARD);
+    S.lid = box(0, W + RIM, y0, y1, 0, BOARD, "top");
+    S.spine = box(-1.6, 0, y0, y1, 0, 1);
+    const g = gridIndex(COLS, ROWS),
+      blank = new Float32Array((COLS + 1) * (ROWS + 1) * 8);
+    S.L = shape(blank, g);
+    S.R = shape(blank, g);
+    S.air = [0, 1, 2, 3].map(() => shape(blank, g));
+    const e = [],
+      n = COLS + 1;
+    [0, n * 2].forEach((o) => {
+      for (let c = 0; c < COLS; c++) {
+        const a = o + c;
+        e.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+      }
+    });
+    const q = n * 4;
+    e.push(q, q + 1, q + 2, q, q + 2, q + 3);
+    const eb = new Float32Array((n * 4 + 4) * 8);
+    S.edgeL = shape(eb, e);
+    S.edgeR = shape(eb, e);
+    const target = (w, h, depth) => {
+      const t = gl.createTexture(),
+        f = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      if (depth) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST));
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+        gl.drawBuffers([gl.NONE]);
+        gl.readBuffer(gl.NONE);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      }
+      return { t, f, w, h };
+    };
+    const wt = target(2048, 1024);
+    gl.viewport(0, 0, 2048, 1024);
+    gl.useProgram(wd.p);
+    gl.disable(gl.DEPTH_TEST);
+    gl.bindVertexArray(S.quad.vao);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, wt.t);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    smoothTex(true);
+    tex.wood = wt.t;
+    tex.shadow = target(1024, 1024, true);
+    tex.none = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex.none);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  }
+  const sharp = gl && gl.getExtension("EXT_texture_filter_anisotropic");
+  function smoothTex(rep) {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) =>
+      gl.texParameteri(gl.TEXTURE_2D, k, rep ? gl.REPEAT : gl.CLAMP_TO_EDGE),
+    );
+    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+
+  /* ===== Splitting the story into pages. Only sums, so a long book is split at once. ===== */
+  let story = null; // { title, language, blocks } from app.js
+  let pages = []; // { words, source }, one for each page
+  let where = []; // for each sentence: { leaf, end, parts }
+  let size = 5.4; // type size, in book units
+  const ruler = document.createElement("canvas").getContext("2d"),
+    widths = new Map();
+  function widthOf(text) {
+    // at size 1; type grows evenly, so measure once
+    let w = widths.get(text);
+    if (w === undefined) {
+      ruler.font = "100px " + FACE;
+      w = ruler.measureText(text).width / 100;
+      widths.set(text, w);
+    }
+    return w;
+  }
+  /** Cut one endless word into pieces that fit a line, never inside a letter. */
+  function chop(text, room) {
+    const out = [];
+    let piece = "";
+    for (const { segment } of new Intl.Segmenter(story.language).segment(text)) {
+      if (piece && widthOf(piece + segment) > room) {
+        out.push(piece);
+        piece = "";
+      }
+      piece += segment;
+    }
+    return out.concat(piece);
+  }
+  function split() {
+    pages = [];
+    where = [];
+    let page,
+      x,
+      y = TOP,
+      afterTitle = true;
+    const fresh = (source) => {
+      page = { words: [], source };
+      pages.push(page);
+      y = TOP;
+    };
+    for (const block of story.blocks) {
+      const title = block.kind === "title",
+        fs = size * (title ? 1.45 : 1),
+        lh = fs * (title ? 1.4 : 1.66),
+        gap = widthOf(" ") * fs;
+      if (!page) fresh(block.source);
+      else if (page.words.length) {
+        y += title ? lh * 1.6 : size * 1.66 * (afterTitle ? 1.25 : 1);
+        if (y + (title ? size * 5 : 0) > BOTTOM) fresh(block.source);
+      }
+      x = title || afterTitle ? LEFT : LEFT + size * 1.3;
+      let row = page.words.length;
+      const centre = () => {
+        if (title && page.words.length > row) {
+          const w = page.words.at(-1),
+            by = (RIGHT - w.x - w.w) / 2;
+          for (const word of page.words.slice(row)) word.x += by;
+        }
+        row = page.words.length;
+      };
+      const line = () => {
+        centre();
+        x = LEFT;
+        y += lh;
+        if (y > BOTTOM) {
+          fresh(block.source);
+          row = 0;
+        }
+      };
+      for (const { position, text } of block.sentences) {
+        const words = [...text.matchAll(/\S+/g)].flatMap((found) => {
+          let start = found.index;
+          return (widthOf(found[0]) * fs > RIGHT - LEFT ? chop(found[0], (RIGHT - LEFT) / fs) : [found[0]]).map(
+            (piece) => {
+              const word = { i: position, text: piece, start, w: widthOf(piece) * fs, fs };
+              start += piece.length;
+              return word;
+            },
+          );
+        });
+        // Keep a sentence on one page when that leaves only a small gap, so it is seen and heard whole.
+        let rows = 0,
+          end = x;
+        for (const word of words) {
+          if (end + word.w > RIGHT && end > LEFT) {
+            rows++;
+            end = LEFT;
+          }
+          end += word.w + gap;
+        }
+        const left = Math.floor((BOTTOM - y) / lh + 0.001);
+        if (rows > left && left < 3 && rows * lh <= BOTTOM - TOP && page.words.length) {
+          centre();
+          fresh(block.source);
+          row = 0;
+          x = LEFT;
+        }
+        for (const word of words) {
+          if (x + word.w > RIGHT && x > LEFT) line();
+          word.x = x;
+          word.y = y;
+          page.words.push(word);
+          x += word.w + gap;
+          const leaf = pages.length - 1;
+          if (position === null) continue;
+          if (!where[position]) where[position] = { leaf, end: leaf, parts: [] };
+          else if (where[position].end !== leaf) {
+            where[position].end = leaf;
+            where[position].parts.push({ leaf, share: word.start / text.length });
+          }
+        }
+      }
+      centre();
+      afterTitle = title;
+    }
+  }
+
+  /* ===== Setting the type. Pages near the reader are set ahead of time, so turning never has to wait. ===== */
+  const set = new Map(); // page number, 'cover' or 'end' -> { t: picture, ... }
+  let marks = new Set(),
+    stamp = 0; // highlighted sentences, and a count of changes
+  function rowsOf(n, i) {
+    // the lines a sentence takes on a page
+    const rows = new Map();
+    for (const w of pages[n].words)
+      if (w.i === i) {
+        const r = rows.get(w.y);
+        if (r) r.to = w.x + w.w;
+        else rows.set(w.y, { from: w.x, to: w.x + w.w, y: w.y, fs: w.fs });
+      }
+    return [...rows.values()];
+  }
+  function setPage(n) {
+    const px = Math.min(
+        2048,
+        Math.max(1024, Math.round((cam.scale * H * 1.5 * Math.min(2, devicePixelRatio || 1)) / 128) * 128),
+      ),
+      old = set.get(n);
+    if (old && old.px === px && old.stamp === stamp) return old;
+    const full = n === "cover",
+      w = full ? W + RIM : W,
+      h = full ? H + RIM * 2 : H,
+      k = px / h;
+    const c = document.createElement("canvas"),
+      g = c.getContext("2d");
+    c.height = px;
+    c.width = Math.round(w * k);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, c.width, px);
+    if (story.language) g.lang = story.language;
+    const type = (text, x, y, fs) => {
+      g.font = fs * k + "px " + FACE;
+      g.fillText(text, x * k, y * k);
+    };
+    // Red holds the ink and green holds the highlighter.
+    g.globalCompositeOperation = "lighter";
+    if (typeof n === "number") {
+      g.fillStyle = "#0f0";
+      for (const i of new Set(pages[n].words.map((word) => word.i)))
+        if (marks.has(i))
+          for (const r of rowsOf(n, i))
+            g.fillRect((r.from - 0.7) * k, (r.y - r.fs * 0.85) * k, (r.to - r.from + 1.4) * k, r.fs * 1.16 * k);
+    }
+    g.fillStyle = g.strokeStyle = "#f00";
+    if (full) cover(g, k, w, h, type);
+    else if (n === "end") {
+      g.textAlign = "center";
+      type("This copy belongs to", W / 2, 60, 4.6);
+      type("whoever is reading it.", W / 2, 68, 4.6);
+    } else {
+      for (const word of pages[n].words) type(word.text, word.x, word.y, word.fs);
+      g.textAlign = "center";
+      type(String(n + 1), W / 2, H - 6.5, 3.7);
+    }
+    const t = old ? old.t : gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    smoothTex();
+    const made = { t, px, stamp };
+    set.set(n, made);
+    return made;
+  }
+  /** The book's own title, as large as fits. */
+  function cover(g, k, w, h, type) {
+    g.lineWidth = 0.5 * k;
+    g.strokeRect(13 * k, 8 * k, (w - 21) * k, (h - 16) * k);
+    g.lineWidth = 0.22 * k;
+    g.strokeRect(14.6 * k, 9.6 * k, (w - 24.2) * k, (h - 19.2) * k);
+    const words = story.title.split(/\s+/).filter(Boolean),
+      m = (w + 5) / 2;
+    let fs = 10,
+      lines;
+    for (; ; fs -= 0.5) {
+      lines = [];
+      for (const word of words) {
+        const more = lines.length ? lines.at(-1) + " " + word : word;
+        if (lines.length && widthOf(more) * fs <= 62) lines[lines.length - 1] = more;
+        else lines.push(word);
+      }
+      if (fs <= 3.5 || (lines.length * fs * 1.35 <= 62 && lines.every((line) => widthOf(line) * fs <= 62))) break;
+    }
+    g.textAlign = "center";
+    lines.slice(0, 14).forEach((line, i) => type(line, m, 40 + i * fs * 1.35, fs));
+    const y = 40 + Math.min(14, lines.length) * fs * 1.35;
+    g.beginPath();
+    g.moveTo((m - 9) * k, y * k);
+    g.lineTo((m + 9) * k, y * k);
+    g.stroke();
+    type("A Rebound edition", m, h - 19, 4.4);
+  }
+  const pic = (n) => (n === null || n === undefined || (typeof n === "number" && !pages[n]) ? tex.none : setPage(n).t);
+
+  let queue = 0;
+  /** Set the pages one turn away, a few at a time, and forget the ones far behind. */
+  function prepare() {
+    clearTimeout(queue);
+    const k = goalNow(),
+      near = [k, k + 1, k - 1]
+        .flatMap((o) => (o < 0 || o > last ? [] : [leftOf(o), rightOf(o)]))
+        .filter((n) => n === "cover" || n === "end" || pages[n]);
+    for (const [n, made] of set)
+      if (typeof n === "number" && (!pages[n] || Math.abs(n - 2 * k) > 10)) {
+        gl.deleteTexture(made.t);
+        set.delete(n);
+      }
+    const more = () => {
+      const n = near.shift();
+      if (n === undefined || !shown) return;
+      setPage(n);
+      queue = setTimeout(more, 30);
+    };
+    queue = setTimeout(more, 60);
+  }
+
+  /* ===== The state of the book ===== */
+  const rightOf = (k) => (k === 0 ? "cover" : 2 * k - 2),
+    leftOf = (k) => (k === 0 ? null : k === 1 ? "end" : 2 * k - 3);
+  let last = 1; // the last opening
+  let at = 0,
+    side = 1,
+    now = -1,
+    sweep = 1,
+    air = [],
+    narrow = false; // opening on show, side on show (phones), sentence lit, sheets in the air
+  let shown = false,
+    reading = false,
+    picked = null; // on screen, voice running, chosen word
+  const goalNow = () => {
+    let k = at;
+    if (air.length) {
+      k = air[0].k;
+      air.forEach((l) => {
+        if (l.goal === 1) k = l.k + 1;
+      });
+    }
+    return k;
+  };
+  const progress = () => (air.length ? air[0].k : at) + air.reduce((s, l) => s + ease(l.p), 0);
+  /** The pages the reader is on, or is turning to. None while the book is closed. */
+  const visible = () => {
+    const k = goalNow();
+    return k === 0
+      ? []
+      : (narrow ? [side > 0 ? rightOf(k) : leftOf(k)] : [leftOf(k), rightOf(k)]).filter((n) => pages[n]);
+  };
+  /** The spoken sentence and the chosen word on one page. */
+  function lit(n) {
+    if (!pages[n]) return {};
+    const out = {
+      lines:
+        now < 0
+          ? []
+          : rowsOf(n, now).map((r) => [
+              (r.from - 0.7) / W,
+              (r.y - r.fs * 0.98) / H,
+              (r.to + 0.7) / W,
+              (r.y + r.fs * 0.42) / H,
+            ]),
+    };
+    const w =
+      picked &&
+      pages[n].words.find(
+        (word) =>
+          word.i === picked.position && picked.start >= word.start && picked.start < word.start + word.text.length,
+      );
+    if (w) {
+      const a = widthOf(w.text.slice(0, picked.start - w.start)) * w.fs,
+        b = Math.min(w.w, a + widthOf(picked.word) * w.fs);
+      out.pick = new Float32Array([
+        (w.x + a) / W,
+        (w.y + w.fs * 0.2) / H,
+        (w.x + b) / W,
+        (w.y + w.fs * 0.2 + 0.75) / H,
+      ]);
+    }
+    return out;
+  }
+  const litSheet = (k) => {
+    const f = lit(rightOf(k)),
+      b = lit(leftOf(k + 1));
+    return f.pick || (f.lines && f.lines.length) ? { ...f, flat: 2 } : { lines: [], ...b, flat: 3 };
+  };
+
+  /* ===== The lie of the pages: steep at the spine, easing over to the edge, as in any thick open book ===== */
+  let restL = new Float32Array(COLS),
+    restR = new Float32Array(COLS),
+    lay = {};
+  function settleShape() {
+    const P = progress(),
+      open = air.length && air[0].k === 0 ? ease(air[0].p) : at > 0 || air.length ? 1 : 0,
+      f = clamp((P - 1) / Math.max(1, last - 1)),
+      TL = f * (THICK - 3),
+      TR = THICK - TL,
+      G = mix(TR, Math.min(TR, 0.7 + Math.min(TL, TR) * 0.16), open),
+      ds = W / COLS;
+    // The lowest page lies just above the cover, never level with it, or the cloth would show through.
+    const solve = (out, T) => {
+      let lo = -1.35,
+        hi = 1.35;
+      for (let i = 0; i < 22; i++) {
+        const A = (lo + hi) / 2;
+        let z = 0;
+        for (let c = 0; c < COLS; c++) {
+          const s = (c + 0.5) / COLS;
+          z += Math.sin(A * Math.exp(-s / 0.1) - 0.05 * open * clamp(T / 3) * s) * ds;
+        }
+        if (z < Math.max(T, 0.35) - G) lo = A;
+        else hi = A;
+      }
+      const A = (lo + hi) / 2;
+      for (let c = 0; c < COLS; c++) {
+        const s = (c + 0.5) / COLS;
+        out[c] = A * Math.exp(-s / 0.1) - 0.05 * open * clamp(T / 3) * s;
+      }
+    };
+    solve(restR, TR);
+    solve(restL, TL);
+    lay = { TL, TR, G, open };
+  }
+  const VB = new Float32Array((COLS + 1) * (ROWS + 1) * 8),
+    EB = new Float32Array(((COLS + 1) * 4 + 4) * 8);
+  function sheet(o, ang, z0, sx) {
+    // lay out one sheet from the angle of each of its pieces
+    const n = COLS + 1,
+      ds = W / COLS;
+    for (let r = 0; r <= ROWS; r++) {
+      let x = 0,
+        z = z0;
+      for (let c = 0; c <= COLS; c++) {
+        if (c) {
+          const a = ang(c - 1, r);
+          x += Math.cos(a) * ds * sx;
+          z += Math.sin(a) * ds;
+        }
+        const i = (r * n + c) * 8;
+        VB[i] = x;
+        VB[i + 1] = H / 2 - (H * r) / ROWS;
+        VB[i + 2] = z;
+        VB[i + 6] = c / COLS;
+        VB[i + 7] = r / ROWS;
+      }
+    }
+    for (let r = 0; r <= ROWS; r++)
+      for (let c = 0; c <= COLS; c++) {
+        const a = (r * n + Math.max(0, c - 1)) * 8,
+          b = (r * n + Math.min(COLS, c + 1)) * 8,
+          d = (Math.min(ROWS, r + 1) * n + c) * 8,
+          e = (Math.max(0, r - 1) * n + c) * 8,
+          i = (r * n + c) * 8,
+          ux = VB[b] - VB[a],
+          uy = VB[b + 1] - VB[a + 1],
+          uz = VB[b + 2] - VB[a + 2],
+          vx = VB[e] - VB[d],
+          vy = VB[e + 1] - VB[d + 1],
+          vz = VB[e + 2] - VB[d + 2];
+        let nx = uy * vz - uz * vy,
+          ny = uz * vx - ux * vz,
+          nz = ux * vy - uy * vx;
+        const m = Math.hypot(nx, ny, nz) || 1;
+        VB[i + 3] = nx / m;
+        VB[i + 4] = ny / m;
+        VB[i + 5] = nz / m;
+      }
+    put(o, VB);
+  }
+  function stack(o, rest, sx, T) {
+    // the cut edges of all the pages underneath
+    const n = COLS + 1,
+      ds = W / COLS;
+    let x = 0,
+      z = BOARD + lay.G;
+    const w = (i, X, Y, Z, nx, ny, u, v) => EB.set([X, Y, Z, nx, ny, 0, u, v], i * 8);
+    for (let c = 0; c <= COLS; c++) {
+      if (c) {
+        x += Math.cos(rest[c - 1]) * ds;
+        z += Math.sin(rest[c - 1]) * ds;
+      }
+      const X = x * sx,
+        h = Math.max(0, z - BOARD),
+        v = h / THICK;
+      w(c, X, -H / 2, BOARD, 0, -1, x, 0);
+      w(c + n, X, -H / 2, BOARD + h - 0.02, 0, -1, x, v);
+      w(c + n * 2, X, H / 2, BOARD, 0, 1, x, 0);
+      w(c + n * 3, X, H / 2, BOARD + h - 0.02, 0, 1, x, v);
+      if (c === COLS) {
+        const q = n * 4;
+        w(q, X, -H / 2, BOARD, sx, 0, 0, 0);
+        w(q + 1, X, H / 2, BOARD, sx, 0, H, 0);
+        w(q + 2, X, H / 2, BOARD + h - 0.02, sx, 0, H, v);
+        w(q + 3, X, -H / 2, BOARD + h - 0.02, sx, 0, 0, v);
+      }
+    }
+    put(o, EB);
+  }
+
+  /* ===== How a page moves =====
+   "guide" is where the hand would put the paper. The paper itself is a grid of springs that chases the guide,
+   so it bends when pulled fast, trails behind, and flutters a little as it lands. */
+  function guide(l, p, c, v) {
+    const s = (c + 0.5) / COLS,
+      q = clamp(p - l.twist * (Math.hypot(v - l.corner, 0.18) - 0.18) * Math.sin(Math.PI * clamp(p)) * (0.3 + 0.7 * s)),
+      a = Math.sin(Math.PI * q),
+      b = Math.cos(Math.PI * q);
+    return clamp(
+      mix(restR[c], Math.PI - restL[c], ease(q)) +
+        1.0 * a * (b * 1.6 * (Math.pow(s, 1.3) - 0.28) + 0.2 * Math.sin(6.283 * s)),
+      restR[c],
+      Math.PI - restL[c],
+    );
+  }
+  function swing(l, dt) {
+    const n = COLS,
+      m = ROWS + 1,
+      A = l.a,
+      V = l.v,
+      sub = 4,
+      h = dt / sub,
+      held = hold && hold.l === l;
+    if (!l.g) l.g = new Float32Array(n * m);
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) l.g[r * n + c] = guide(l, l.p, c, r / ROWS);
+    let worst = 0;
+    for (let t = 0; t < sub; t++)
+      for (let r = 0; r < m; r++)
+        for (let c = 0; c < n; c++) {
+          const i = r * n + c,
+            s = c / n,
+            K = held ? mix(900, 520, s) : mix(520, 150, s),
+            lap = (c ? A[i - 1] : A[i]) + (c < n - 1 ? A[i + 1] : A[i]) - 2 * A[i],
+            row = (r ? A[i - n] : A[i]) + (r < m - 1 ? A[i + n] : A[i]) - 2 * A[i],
+            gl_ = (c ? l.g[i - 1] : l.g[i]) + (c < n - 1 ? l.g[i + 1] : l.g[i]) - 2 * l.g[i];
+          V[i] += ((l.g[i] - A[i]) * K + (lap - gl_) * 2600 + row * 900 - V[i] * mix(38, 17, s)) * h;
+          A[i] += V[i] * h;
+          const lo = restR[c],
+            hi = Math.PI - restL[c];
+          if (A[i] < lo) {
+            A[i] = lo;
+            V[i] *= -0.15;
+          }
+          if (A[i] > hi) {
+            A[i] = hi;
+            V[i] *= -0.15;
+          }
+          if (t === sub - 1) worst = Math.max(worst, Math.abs(l.g[i] - A[i]) + Math.abs(V[i]) * 0.03);
+        }
+    return worst;
+  }
+
+  /* ===== Camera ===== */
+  const cam = { x: 0, scale: 5, dist: 400, vp: null, eye: [0, 0, 0] },
+    TILT = 0.3,
+    FOV = 0.5;
+  function aim() {
+    const w = view.clientWidth || 1,
+      h = view.clientHeight || 1;
+    narrow = w < 820;
+    const wide = narrow ? W * 0.5 + 7 : W + 12,
+      tall = H / 2 + (narrow ? 12 : 15),
+      t = Math.tan(FOV / 2);
+    cam.dist = Math.max(wide / ((t * w) / h), tall / t) * 1.0 + 8;
+    cam.scale = h / (2 * t * cam.dist);
+    place();
+  }
+  const camGoal = () => {
+    const k = goalNow();
+    return k === 0 ? W / 2 : narrow ? (side * W) / 2 : 0;
+  };
+  function place() {
+    const w = view.clientWidth || 1,
+      h = view.clientHeight || 1;
+    cam.eye = [cam.x, -Math.sin(TILT) * cam.dist, Math.cos(TILT) * cam.dist];
+    cam.vp = mul(persp(FOV, w / h, 40, 2400), look(cam.eye, [cam.x, -2, 2], [0, 1, 0]));
+  }
+  const toScreen = (x, y, z) => {
+    const m = cam.vp,
+      w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w];
+  };
+  function onDesk(e) {
+    // where the pointer touches the book
+    const b = view.getBoundingClientRect(),
+      nx = ((e.clientX - b.left) / b.width) * 2 - 1,
+      ny = 1 - ((e.clientY - b.top) / b.height) * 2,
+      t = Math.tan(FOV / 2),
+      f = [0, Math.sin(TILT), -Math.cos(TILT)],
+      u = [0, Math.cos(TILT), Math.sin(TILT)];
+    const d = [(nx * t * b.width) / b.height, f[1] + u[1] * ny * t, f[2] + u[2] * ny * t],
+      k = (BOARD + THICK * 0.6 - cam.eye[2]) / d[2];
+    return {
+      x: cam.eye[0] + d[0] * k,
+      v: clamp(0.5 - (cam.eye[1] + d[1] * k) / H),
+      nx,
+      raw: 0.5 - (cam.eye[1] + d[1] * k) / H,
+    };
+  }
+  function edgeAt(l, p) {
+    let x = 0,
+      z = BOARD + lay.G;
+    const ds = W / COLS,
+      v = l.corner;
+    if (l.k === 0) {
+      const a = Math.PI * ease(p);
+      return toScreen(
+        (W + RIM) * Math.cos(a),
+        H / 2 - H * v,
+        BOARD + THICK * (1 - ease(p)) + (W + RIM) * Math.sin(a),
+      )[0];
+    }
+    for (let c = 0; c < COLS; c += 2) {
+      const a = guide(l, p, c, v);
+      x += Math.cos(a) * ds * 2;
+      z += Math.sin(a) * ds * 2;
+    }
+    return toScreen(x, H / 2 - H * v, z)[0];
+  }
+  /** The word under a finger, following the curve of the paper. */
+  function wordAt(e) {
+    settleShape();
+    const b = view.getBoundingClientRect(),
+      t = Math.tan(FOV / 2),
+      ny = 1 - ((e.clientY - b.top) / b.height) * 2,
+      nx = ((e.clientX - b.left) / b.width) * 2 - 1;
+    const d = [
+      (nx * t * b.width) / b.height,
+      Math.sin(TILT) + Math.cos(TILT) * ny * t,
+      -Math.cos(TILT) + Math.sin(TILT) * ny * t,
+    ];
+    let z = BOARD + THICK * 0.6,
+      x = 0,
+      y = 0,
+      along = 0;
+    for (let i = 0; i < 4; i++) {
+      const k = (z - cam.eye[2]) / d[2];
+      x = cam.eye[0] + d[0] * k;
+      y = cam.eye[1] + d[1] * k;
+      const rest = x > 0 ? restR : restL;
+      let far = 0;
+      z = BOARD + lay.G;
+      along = 0;
+      for (let c = 0; c < COLS && far < Math.abs(x); c++) {
+        far += (Math.cos(rest[c]) * W) / COLS;
+        z += (Math.sin(rest[c]) * W) / COLS;
+        along += W / COLS;
+        if (far > Math.abs(x)) along -= (far - Math.abs(x)) / Math.cos(rest[c]);
+      }
+    }
+    const n = x > 0 ? rightOf(at) : leftOf(at);
+    if (!pages[n] || Math.abs(x) > W) return null;
+    const px = x > 0 ? along : W - along,
+      py = H / 2 - y;
+    return {
+      px,
+      word: pages[n].words.find((w) => px > w.x - 1 && px < w.x + w.w + 1 && py > w.y - w.fs && py < w.y + w.fs * 0.5),
+    };
+  }
+  function tapped(e) {
+    const { px, word } = wordAt(e) || {};
+    if (!word || word.i === null) return false;
+    drop();
+    on.tap(word.i, word.start + Math.floor(clamp((px - word.x) / word.w, 0, 0.999) * word.text.length));
+    return true;
+  }
+
+  /* ===== Drawing ===== */
+  const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    move = (x, y, z, a = 0) => {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+    },
+    hinge = (a, z) => {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      return new Float32Array([c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, z, 1]);
+    };
+  let cur = null,
+    quality = 1,
+    moving = false,
+    clock = 0; // cur = the light on show, blended while it changes
+  const asNumbers = (L) => ({
+    paper: lin(L.paper),
+    ink: lin(L.ink),
+    mark: lin(L.mark),
+    pen: lin(L.pen),
+    sun: norm(L.sun),
+    sunCol: L.sunCol.slice(),
+    sky: L.sky.slice(),
+    wood: [L.wood],
+    pool: [L.pool],
+    kind: L.kind,
+  });
+  function draw() {
+    if (!cur) return;
+    settleShape();
+    const dpr = Math.min(2, devicePixelRatio || 1),
+      q = moving ? quality : 1,
+      w = Math.round(view.clientWidth * dpr * q),
+      h = Math.round(view.clientHeight * dpr * q);
+    if (view.width !== w || view.height !== h) {
+      view.width = w;
+      view.height = h;
+    }
+    const lo = air.length ? air[0].k : at,
+      hi = air.length ? air[air.length - 1].k + 1 : at,
+      z0 = BOARD + lay.G,
+      list = [],
+      cov = air.find((l) => l.k === 0),
+      cp = cov ? cov.swing : at > 0 || lo > 0 ? 1 : 0;
+    const add = (s, m, mt, a, b, x) =>
+      list.push(Object.assign({ s, m, mat: mt, a: a || tex.none, b: b || tex.none, flat: 0, lift: 0, lines: [] }, x));
+    add(S.boardR, I, 2);
+    sheet(S.R, (c) => restR[c], z0, 1);
+    stack(S.edgeR, restR, 1, lay.TR);
+    add(S.edgeR, I, 3);
+    const R = rightOf(hi);
+    add(S.R, I, 1, R === "cover" ? pic(0) : pic(R), null, { flat: 1, ...lit(R) });
+    const ca = Math.PI * cp,
+      cz = mix(BOARD + THICK + 0.05, BOARD, ease(cp));
+    add(S.lid, hinge(ca, cz), 2, pic("cover"));
+    add(S.spine, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, mix(THICK + BOARD * 2, 0.7, cp), 0, 0, 0, 0, 1]), 2);
+    if (cp > 0.5) {
+      const l = Math.PI - ca;
+      sheet(S.L, (c) => restL[c] * (cp === 1 ? 1 : 0), cp === 1 ? z0 : 0.06, -1);
+      add(S.L, cp === 1 ? I : hinge(-l, cz), 1, null, null, {
+        left: pic(leftOf(Math.max(1, lo))),
+        flat: 1,
+        ...lit(leftOf(Math.max(1, lo))),
+      });
+      if (lay.TL > 0.05) {
+        stack(S.edgeL, restL, -1, lay.TL);
+        add(S.edgeL, I, 3);
+      }
+    }
+    let j = 0;
+    const flying = air.filter((l) => l.k > 0);
+    flying.forEach((l, i) => {
+      const o = S.air[j++];
+      sheet(o, (c, r) => l.a[r * COLS + c], z0 + 0.05 + 0.1 * mix(flying.length - 1 - i, i, l.p), 1);
+      add(o, I, 1, pic(rightOf(l.k)), pic(leftOf(l.k + 1)), {
+        lift: ease(Math.sin(Math.PI * clamp(l.p)) * 1.6),
+        ...litSheet(l.k),
+      });
+    });
+    add(S.pencil, move(W + 23, -8, 0, 1.38), 4);
+
+    const sun = cur.sun,
+      sw = 178,
+      SP = mul(ortho(sw, sw, 10, 620), look([sun[0] * 300, sun[1] * 300, sun[2] * 300], [0, 0, 0], [0, 1, 0]));
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, tex.shadow.f);
+    gl.viewport(0, 0, tex.shadow.w, tex.shadow.h);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(dark.p);
+    gl.uniformMatrix4fv(dark.u.SP, false, SP);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.2, 2);
+    list.forEach((o) => {
+      gl.uniformMatrix4fv(dark.u.M, false, o.m);
+      gl.bindVertexArray(o.s.vao);
+      gl.drawElements(gl.TRIANGLES, o.s.n, gl.UNSIGNED_SHORT, 0);
+    });
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0.03, 0.015, 0.01, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const u = main.u;
+    gl.useProgram(main.p);
+    gl.uniformMatrix4fv(u.VP, false, cam.vp);
+    gl.uniformMatrix4fv(u.SP, false, SP);
+    gl.uniform3fv(u.eye, cam.eye);
+    ["sun", "sunCol", "sky", "paper", "ink", "mark", "pen"].forEach((k) => gl.uniform3fv(u[k], cur[k]));
+    gl.uniform1f(u.wood, cur.wood[0]);
+    gl.uniform1f(u.pool, cur.pool[0]);
+    gl.uniform1f(u.kind, cur.kind);
+    gl.uniform1f(u.time, clock);
+    gl.uniform1f(u.taps, soft || (moving && quality < 0.75) ? 6 : 14);
+    gl.uniform2f(u.poolAt, 34, 26);
+    gl.uniform1f(u.sweep, sweep);
+    [
+      ["A", 0],
+      ["B", 1],
+      ["desk", 2],
+      ["shade", 3],
+    ].forEach(([k, i]) => gl.uniform1i(u[k], i));
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tex.wood);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, tex.shadow.t);
+    add(S.desk, I, 0);
+    list.forEach((o) => {
+      gl.uniformMatrix4fv(u.M, false, o.m);
+      gl.uniform1i(u.mat, o.mat);
+      gl.uniform1f(u.flatness, o.flat);
+      gl.uniform1f(u.lift, o.lift);
+      gl.uniform4fv(u.pick, o.pick || NO_PICK);
+      gl.uniform1i(u.nLines, Math.min(24, o.lines.length));
+      if (o.lines.length) gl.uniform4fv(u.lines, new Float32Array(o.lines.slice(0, 24).flat()));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, o.a);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, o.left || o.b);
+      gl.bindVertexArray(o.s.vao);
+      gl.drawElements(gl.TRIANGLES, o.s.n, gl.UNSIGNED_SHORT, 0);
+    });
+  }
+
+  /* ===== The clock. Nothing is drawn while nothing moves. If your computer struggles, moving frames get simpler and the still book stays sharp. ===== */
+  let running = false,
+    prev = 0,
+    slow = 16,
+    good = 0,
+    fade = null,
+    waited = 0;
+  function wake() {
+    if (!running && shown) {
+      running = true;
+      prev = 0;
+      requestAnimationFrame(frame);
+    }
+  }
+  function frame(t) {
+    if (!shown) {
+      running = false;
+      return;
+    }
+    const real = prev ? t - prev : 16,
+      dt = Math.min(0.034, real / 1000);
+    prev = t;
+    let busy = false;
+    clock += Math.min(0.1, real / 1000);
+    for (const l of air.slice()) {
+      if (l.move) {
+        const m = l.move,
+          k = clamp((t - (m.t0 = m.t0 || t)) / m.ms);
+        l.p = clamp(m.from + (l.goal - m.from) * (m.far ? ease(k) * 0.55 + k * 0.45 : 1 - Math.pow(1 - k, 2.2)));
+        if (k >= 1) {
+          l.move = null;
+          l.p = l.goal;
+        }
+      }
+      if (l.k === 0) {
+        l.sv += ((ease(l.p) - l.swing) * 260 - l.sv * 26) * dt;
+        l.swing += l.sv * dt;
+        if (l.swing > 1) {
+          l.swing = 1;
+          l.sv *= -0.18;
+        }
+        if (l.swing < 0) {
+          l.swing = 0;
+          l.sv *= -0.18;
+        }
+        if (!l.move && !(hold && hold.l === l) && Math.abs(l.swing - l.goal) < 0.0008 && Math.abs(l.sv) < 0.02)
+          l.still = true;
+      } else {
+        settleShape();
+        const off = swing(l, dt);
+        if (!l.move && !(hold && hold.l === l) && !l.peek && off < 0.02) l.still = true;
+      }
+      busy = busy || !l.peek || !!l.move || !l.still;
+    }
+    if (air.length && air.every((l) => l.still)) land();
+    const cx = camGoal();
+    if (Math.abs(cx - cam.x) > 0.02) {
+      cam.x += (cx - cam.x) * (calm.matches ? 1 : 1 - Math.exp(-dt * 4.6));
+      busy = true;
+    } else cam.x = cx;
+    place();
+    if (sweep < 1) {
+      sweep = calm.matches ? 1 : Math.min(1, sweep + dt * 2.2);
+      busy = true;
+    }
+    if (fade) {
+      const k = clamp((t - (fade.t0 = fade.t0 || t)) / 700),
+        e = ease(k);
+      ["paper", "ink", "mark", "pen", "sun", "sunCol", "sky", "wood", "pool"].forEach((n) => {
+        cur[n] = fade.a[n].map((v, i) => mix(v, fade.b[n][i], e));
+      });
+      cur.sun = norm(cur.sun);
+      if (k >= 0.5) cur.kind = fade.b.kind;
+      if (k >= 1) {
+        cur = fade.b;
+        fade = null;
+      }
+      busy = true;
+    }
+    if (busy || air.length) {
+      slow = mix(slow, Math.min(real, 120), 0.12);
+      if (slow > 24 && quality > 0.5) {
+        quality = Math.max(0.5, quality - 0.16);
+        slow = 16;
+        good = 0;
+      }
+    }
+    const alive = !calm.matches && !soft && cur.kind > 0 && !document.hidden && quality > 0.7; // drifting light, only if there is power to spare
+    moving = busy;
+    waited++;
+    if (busy || waited % 2 === 0) draw();
+    if (busy || air.some((l) => !l.still || l.peek) || alive) requestAnimationFrame(frame);
+    else {
+      running = false;
+      moving = false;
+      draw();
+    }
+  }
+
+  /* ===== Turning ===== */
+  function lift(k, p) {
+    settleShape();
+    const n = COLS * (ROWS + 1),
+      l = {
+        k,
+        p,
+        goal: p,
+        from: p,
+        swing: p,
+        sv: 0,
+        corner: 0.8,
+        twist: 0.2,
+        a: new Float32Array(n),
+        v: new Float32Array(n),
+        still: false,
+      };
+    for (let i = 0; i < n; i++) l.a[i] = p ? Math.PI - restL[i % COLS] : restR[i % COLS];
+    air.push(l);
+    air.sort((a, b) => a.k - b.k);
+    return l;
+  }
+  let waiting = []; // told when the page has landed
+  const settled = () => {
+    const all = waiting;
+    waiting = [];
+    all.forEach((done) => done());
+  };
+  function land() {
+    at = goalNow();
+    air = [];
+    if (!soft && quality < 1 && slow < 18 && ++good > 3) {
+      quality = Math.min(1, quality + 0.16);
+      good = 0;
+    }
+    after();
+    settled();
+  }
+  function finishAll() {
+    if (!air.length) return;
+    air.forEach((l) => {
+      l.p = l.goal;
+    });
+    land();
+  }
+  let told = "";
+  function after() {
+    const key = goalNow() + ":" + visible();
+    if (key !== told) {
+      told = key;
+      on.change();
+      prepare();
+    }
+    wake();
+  }
+  function glide(l, goal, ms) {
+    l.goal = goal;
+    l.still = false;
+    l.peek = false;
+    l.move = { from: l.p, ms, far: Math.abs(goal - l.p) > 0.8 };
+    after();
+  }
+
+  /** Go to a page (-1 is the cover). The promise ends when the page lands, or soon after if the tab is hidden. */
+  function show(leaf) {
+    drop();
+    const from = goalNow(),
+      to = leaf < 0 ? 0 : Math.floor((leaf + 1) / 2) + 1,
+      dir = to - from,
+      wanted = leaf < 0 || leaf % 2 === 0 ? 1 : -1;
+    if (calm.matches || document.hidden || Math.abs(dir) > 1) {
+      finishAll();
+      at = to;
+      side = wanted;
+      if (calm.matches) cam.x = camGoal();
+      after();
+      return Promise.resolve();
+    }
+    if (!dir) {
+      side = wanted;
+      after();
+      return new Promise((done) => setTimeout(done, 400));
+    }
+    const k = dir > 0 ? from : to;
+    let l = air.find((x) => x.k === k);
+    if ((!l && air.some((x) => x.goal !== (dir > 0 ? 1 : 0))) || (!l && air.length > 3)) {
+      finishAll();
+      l = null;
+    }
+    if (!l) {
+      l = lift(k, dir > 0 ? 0 : 1);
+      l.corner = 0.68 + Math.random() * 0.27;
+      l.twist = 0.16 + Math.random() * 0.12;
+    }
+    side = wanted;
+    rustle(k === 0);
+    glide(l, dir > 0 ? 1 : 0, k === 0 ? TIME * 1.1 : TIME);
+    return new Promise((done) => {
+      waiting.push(done);
+      setTimeout(done, 2000);
+    });
+  }
+  /** The page one turn away, or null at either end. */
+  function beyond(dir) {
+    const k = goalNow();
+    if (narrow) {
+      const leaf = (k === 0 ? -1 : side > 0 ? rightOf(k) : leftOf(k)) + dir;
+      return leaf < -1 || leaf >= pages.length ? null : leaf;
+    }
+    return k + dir < 0 || k + dir > last ? null : k + dir === 0 ? -1 : k + dir === 1 ? 0 : leftOf(k + dir);
+  }
+  function turn(dir) {
+    const leaf = beyond(dir);
+    if (leaf === null) return false;
+    on.hand();
+    show(leaf);
+    return true;
+  }
+
+  /* ===== Hands ===== */
+  let hold = null;
+  const peeking = () => air.find((l) => l.peek);
+  const drop = () => {
+    const l = peeking();
+    if (l) glide(l, l.from, 260);
+  };
+  view.addEventListener("pointerdown", (e) => {
+    if (e.button || air.some((l) => !l.peek)) return;
+    const s = onDesk(e);
+    hold = { id: e.pointerId, x: e.clientX, s, side: s.x > 0 || at === 0 ? 1 : -1, speed: 0 };
+  });
+  view.addEventListener("pointermove", (e) => {
+    const s = onDesk(e);
+    if (hold && hold.id === e.pointerId) {
+      if (!hold.l) {
+        const dx = e.clientX - hold.x;
+        if (Math.abs(dx) < 7 || calm.matches) return;
+        const dir = narrow && at > 0 ? (dx < 0 ? 1 : -1) : hold.side;
+        if (dx * dir > 0) return;
+        on.hand();
+        if (narrow && at > 0 && ((dir > 0 && side < 0) || (dir < 0 && side > 0 && at > 1))) {
+          hold.pan = dir;
+          return;
+        }
+        const k = dir > 0 ? at : at - 1;
+        if (k < 0 || k >= last) {
+          hold = null;
+          return;
+        }
+        let l = peeking();
+        if (!l || l.k !== k) {
+          finishAll();
+          l = lift(k, dir > 0 ? 0 : 1);
+        }
+        l.peek = false;
+        l.move = null;
+        l.still = false;
+        l.corner = hold.s.v;
+        hold.l = l;
+        hold.dir = dir;
+        hold.off = edgeAt(l, l.p) - hold.s.nx;
+        if (view.setPointerCapture)
+          try {
+            view.setPointerCapture(e.pointerId);
+          } catch (_) {}
+        view.classList.add("held");
+        rustle(k === 0, 0.55);
+      }
+      const l = hold.l,
+        keep = clamp(1 - Math.abs(s.nx - hold.s.nx) / 0.7),
+        want = narrow ? hold.s.nx + hold.off + (s.nx - hold.s.nx) * 1.7 : s.nx + hold.off * keep;
+      let a = 0,
+        b = 1;
+      for (let i = 0; i < 14; i++) {
+        const m = (a + b) / 2;
+        if (edgeAt(l, m) > want) a = m;
+        else b = m;
+      }
+      const p = (a + b) / 2;
+      hold.speed = mix(hold.speed, p - l.p, 0.5);
+      hold.t = e.timeStamp;
+      l.p = p;
+      l.goal = p > 0.5 ? 1 : 0;
+      l.corner = mix(l.corner, s.v, 0.06);
+      l.twist = clamp(0.2 + (s.v - hold.s.v) * 0.6, 0.08, 0.42);
+      wake();
+      return;
+    }
+    if (e.pointerType !== "mouse" || reading || calm.matches || narrow || at === 0) return;
+    const near = Math.abs(s.x) > W * 0.86 && Math.abs(s.x) < W * 1.05 && s.raw > 0 && s.raw < 1,
+      sd = s.x > 0 ? 1 : -1,
+      k = sd > 0 ? at : at - 1;
+    let l = peeking();
+    if (l && (!near || l.k !== k)) drop();
+    else if (l) {
+      l.corner = mix(l.corner, s.v, 0.2);
+      wake();
+    } else if (near && !air.length && k >= 1 && k < last) {
+      l = lift(k, sd > 0 ? 0 : 1);
+      l.corner = s.v;
+      l.twist = 0.3;
+      glide(l, sd > 0 ? 0 : 1, 300);
+      l.peek = true;
+      l.move = null;
+      l.p = sd > 0 ? 0.15 : 0.85;
+      l.goal = l.from;
+      wake();
+    }
+  });
+  function release(e) {
+    if (!hold || hold.id !== e.pointerId) return;
+    const h = hold;
+    hold = null;
+    view.classList.remove("held");
+    if (h.l) {
+      const l = h.l,
+        quick = Math.abs(h.speed) > 0.01 && e.timeStamp - (h.t || 0) < 90,
+        goal =
+          e.type === "pointercancel"
+            ? h.dir > 0
+              ? 0
+              : 1
+            : quick
+              ? h.speed > 0
+                ? 1
+                : 0
+              : h.dir > 0
+                ? l.p > 0.34
+                  ? 1
+                  : 0
+                : l.p < 0.66
+                  ? 0
+                  : 1;
+      if (goal === (h.dir > 0 ? 1 : 0)) side = h.dir > 0 ? (l.k === 0 ? 1 : -1) : 1;
+      glide(l, goal, 260 + 620 * Math.abs(goal - l.p));
+    } else if (h.pan) turn(h.pan);
+    else if (Math.abs(e.clientX - h.x) > 7 || h.s.raw < 0 || h.s.raw > 1 || Math.abs(h.s.x) > W + 4) return;
+    else if (at === 0) {
+      if (h.s.x > 0) turn(1);
+    } else if (tapped(e)) return;
+    else if (!narrow && Math.abs(h.s.x) > W * 0.86) {
+      on.hand();
+      const l = peeking();
+      if (l) {
+        side = l.from ? 1 : -1;
+        rustle(false);
+        glide(l, l.from ? 0 : 1, TIME * 0.85);
+      } else turn(h.side);
+    } else drop();
+  }
+  view.addEventListener("pointerup", release);
+  view.addEventListener("pointercancel", release);
+  view.addEventListener("pointerleave", () => {
+    if (!hold) drop();
+  });
+
+  /* ===== The sound of paper, made from filtered noise ===== */
+  let audio = null,
+    loud = true;
+  function rustle(hard, amount = 1) {
+    if (!loud) return;
+    try {
+      audio = audio || new AudioContext();
+      audio.resume();
+      const n = (audio.sampleRate * 0.7) | 0,
+        b = audio.createBuffer(1, n, audio.sampleRate),
+        d = b.getChannelData(0);
+      let crisp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        if (Math.random() < 0.004) crisp = Math.random();
+        crisp *= 0.994;
+        d[i] =
+          (Math.random() * 2 - 1) *
+          (Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 2) * 0.35 + crisp * 0.65 * (1 - t));
+      }
+      const s = audio.createBufferSource(),
+        f = audio.createBiquadFilter(),
+        g = audio.createGain(),
+        T = audio.currentTime;
+      s.buffer = b;
+      f.type = "bandpass";
+      f.Q.value = 0.7;
+      f.frequency.setValueAtTime(hard ? 500 : 1900, T);
+      f.frequency.linearRampToValueAtTime(hard ? 260 : 4200, T + 0.35);
+      f.frequency.linearRampToValueAtTime(hard ? 160 : 1300, T + 0.7);
+      g.gain.value = (hard ? 0.3 : 0.13) * amount;
+      s.connect(f).connect(g).connect(audio.destination);
+      s.start();
+    } catch (_) {}
+  }
+
+  /* ===== What app.js can ask for ===== */
+  let scale = 0;
+  /** Fit the canvas and split again if the type size on the page has changed. */
+  function layOut(textSize, position) {
+    if (!story || !view.clientWidth) return;
+    const wasNarrow = narrow;
+    aim();
+    const next = clamp(textSize / cam.scale, 3.4, 11);
+    if (Math.abs(next - size) > 0.01 || !pages.length || narrow !== wasNarrow || scale !== cam.scale) {
+      const closed = goalNow() === 0;
+      finishAll();
+      scale = cam.scale;
+      if (Math.abs(next - size) > 0.01 || !pages.length) {
+        size = next;
+        split();
+        last = Math.floor(pages.length / 2) + 1;
+        stamp++;
+      }
+      const leaf = closed ? -1 : where[position] ? where[position].leaf : 0;
+      at = leaf < 0 ? 0 : Math.floor((leaf + 1) / 2) + 1;
+      side = leaf < 0 || leaf % 2 === 0 ? 1 : -1;
+      told = "";
+    }
+    cam.x = camGoal();
+    place();
+    after();
+  }
+  build();
+  cur = asNumbers(LIGHTS.lamp);
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  soft = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
+  if (soft) quality = 0.6;
+  document.addEventListener("visibilitychange", wake);
+  view.addEventListener("webglcontextlost", () => {
+    shown = false;
+    on.lost();
+  });
+
+  return {
+    /** story: { title, language, blocks: [{ kind, source, sentences: [{ position, text }] }] } */
+    async open(next, textSize, position, closed) {
+      await document.fonts.load("20px Tiro", next.title + "aअ");
+      story = next;
+      pages = [];
+      air = [];
+      now = -1;
+      picked = null;
+      shown = true;
+      at = closed ? 0 : 1;
+      stamp++;
+      layOut(textSize, position);
+    },
+    close() {
+      shown = false;
+      story = null;
+      clearTimeout(queue);
+      for (const made of set.values()) gl.deleteTexture(made.t);
+      set.clear();
+    },
+    layOut,
+    show,
+    turn,
+    visible,
+    canTurn: (dir) => beyond(dir) !== null,
+    closed: () => goalNow() === 0,
+    total: () => pages.length,
+    where: (position) => where[position],
+    source: () => (pages[visible()[0] ?? 0] || {}).source,
+    light(name) {
+      const to = asNumbers(LIGHTS[name]);
+      if (calm.matches || !shown) {
+        cur = to;
+        fade = null;
+      } else fade = { a: Object.assign({}, cur), b: to };
+      wake();
+    },
+    spoken(position) {
+      if (position !== now) {
+        now = position;
+        sweep = 0;
+        wake();
+      }
+    },
+    pick(next) {
+      picked = next;
+      wake();
+    },
+    highlights(next) {
+      marks = new Set(next);
+      stamp++;
+      prepare();
+      wake();
+    },
+    reading(next) {
+      reading = next;
+    },
+    sound(next) {
+      loud = next;
+    },
+  };
+}
