@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rebound</title>
+  <meta name="description" content="Turn a scanned book page into a clean page you can read and hear.">
+  <meta name="theme-color" content="#1d3b2f">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/TiroDevanagariMarathi-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p id="announce" class="hidden-text" role="status"></p>
+
+  <!-- Add a book -->
+  <main id="add" class="sheet">
+    <h1>Rebound</h1>
+    <p class="lead">Turn a scanned page into a clean one you can read and hear.</p>
+    <form id="add-form" novalidate>
+      <fieldset>
+        <legend>What language is it in?</legend>
+        <div class="choices">
+          <label><input type="radio" name="language" value="mr-IN" checked><span lang="mr">मराठी</span></label>
+          <label><input type="radio" name="language" value="hi-IN"><span lang="hi">हिन्दी</span></label>
+          <label><input type="radio" name="language" value="en-IN"><span>English</span></label>
+        </div>
+      </fieldset>
+      <label class="drop" id="drop">
+        <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+               aria-describedby="file-help">
+        <span id="file-name">Choose a PDF or photo</span>
+        <small id="file-help">PDF, JPG or PNG. Up to 20 MB and 20 pages.</small>
+      </label>
+      <p id="add-error" class="error" role="alert"></p>
+      <button class="main-button" id="add-button">Make it readable</button>
+      <p class="note">Add only books you have the right to use. Pages are sent to Sarvam to be read and narrated.</p>
+    </form>
+  </main>
+
+  <!-- Working, or what to try next -->
+  <main id="wait" class="sheet" hidden>
+    <h1 id="wait-title" tabindex="-1">Reading your page</h1>
+    <p id="wait-text" class="lead"></p>
+    <progress id="wait-bar" aria-label="Scan progress"></progress>
+    <a class="main-button" id="wait-again" href="#" hidden>Add another file</a>
+  </main>
+
+  <!-- Read and listen -->
+  <div id="reader" hidden>
+    <header>
+      <a href="#" class="brand" aria-label="Rebound: add another book">Rebound</a>
+      <button id="original-button" aria-expanded="false" aria-controls="original">Show original</button>
+    </header>
+    <main id="spread">
+      <figure id="original" hidden>
+        <img id="original-image" alt="">
+        <figcaption id="original-note"></figcaption>
+      </figure>
+      <article class="sheet" id="page" aria-label="Clean page">
+        <p id="book-title"></p>
+        <p id="book-notice" class="notice" hidden></p>
+        <div id="story" tabindex="-1"></div>
+        <p id="page-number"></p>
+      </article>
+    </main>
+    <footer>
+      <p id="audio-message" role="alert"></p>
+      <nav aria-label="Pages and narration">
+        <button id="page-back" aria-label="Previous page">‹</button>
+        <button id="sentence-back" aria-label="Previous sentence">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+        </button>
+        <button id="play" aria-keyshortcuts="Space">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4v16l13-8z"/></svg>
+          <span id="play-label">Listen</span>
+        </button>
+        <button id="sentence-next" aria-label="Next sentence">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+        </button>
+        <button id="page-next" aria-label="Next page">›</button>
+      </nav>
+    </footer>
+  </div>
+
+  <noscript><p class="sheet">Rebound needs JavaScript to show and narrate your book.</p></noscript>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
