@@ -31,7 +31,7 @@ No paper is pure white, in any light. Real pages keep their own colours, and the
 ## Words we use
 
 - Speak plainly: "This PDF is locked with a password. Save an unlocked copy and try that."
-- Recall answers are "Yes", "Partly" or "Not yet", never a mark.
+- Recall answers begin "Yes", "Partly" or "Not yet", and never give a mark.
 - When unsure, the app says "I can't tell from this page".
 
 ## Screens
@@ -51,10 +51,13 @@ No paper is pure white, in any light. Real pages keep their own colours, and the
 - [x] Sign-in window for judges and readers (switched off)
 - [x] Free books in the library from the first visit
 - [x] Library: statuses, time left, and all notes in one place. It runs from edge to edge, in lined cells like the landing page, and the last row is filled by "Add another book"
-- [x] Bookmarks, and a note on each page
-- [ ] Eyes-free screen
-- [ ] Saved words
-- [ ] Recall questions (not designed yet)
+- [x] A small menu beside the word, with four highlighters that each have a name and a sign
+- [x] Ribbon bookmarks in four colours, and a note on any line
+- [x] Four tabs beside the book: Word, Story, Find and Notes
+- [x] Full screen: the controls step aside, and come back with a touch, a key or the pointer
+- [x] Eyes-free screen
+- [x] Saved words, in the Notes list
+- [x] Catch-up, questions about the story and recall questions, in the Story tab
 
 The reader now follows [design/rebound-real-book.html](design/rebound-real-book.html). It replaces the flat page turn and the framed book in the design README. The framed book is still used when 3D cannot start.
 
@@ -67,4 +70,4 @@ The reader now follows [design/rebound-real-book.html](design/rebound-real-book.
 | "Original" is in the header only in large text | The real pages are the original |
 | The desk is plain wood, with no pencil, and the camera is nearly above the book | The first version looked like a toy and bent the page out of shape |
 | On short laptop screens the book is 420px tall at least, not 610px | The controls stay close to the page |
-| The landing page leaves out asking questions, mood in the voice, eyes-free mode and recall questions | They are not built. Add each one back when it works |
+| A tap on a word opens a small menu, not the meaning at once | One tap now leads to four things, and the page stays in view |

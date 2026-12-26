@@ -2,7 +2,7 @@
 
 Rebound makes any PDF feel like a real book. Many of us read PDFs because we can't buy every book, but a PDF never feels like one.
 
-Today it turns a PDF, scan or photo into a book with turning pages, five reading lights, word meanings and narration, in English, Hindi or Marathi. Eyes-free reading is **planned and does not work yet**.
+It turns a PDF, scan or photo into a book with turning pages and five reading lights. You can tap a word for its meaning, ask the book a question without spoilers, listen to a storyteller, or use it without looking at the screen. It works in English and 10 Indian languages: Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
 
 It is an entry for the Read More Books track of the Sarvam Year-End Hackathon.
 
@@ -19,39 +19,45 @@ cp -n .env.example .env     # keeps an existing .env; then paste your key into i
 
 Open http://localhost:8000.
 
-Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 characters. Each sentence is paid for once and then replayed from your browser.
+Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 characters. Each sentence is paid for once and then replayed from your browser. A question costs a few paise, typed or spoken.
 
 ## What works today
 
 - Open the sample story or one of six free books without adding anything, and without an account.
 - Add PDFs, JPGs or PNGs up to 100 MB each, many at once, with hundreds of pages. Text pages are free.
 - Keep every book in your library: Reading, Not started and Finished, with how much is read and about how long is left. Rename a book, mark it finished, reset it to start again, or remove it.
-- Bookmark a page and write a note on any page. The library lists the notes, bookmarks and highlights from all your books, and each one opens its place.
+- Tap any word for a small menu: Meaning, Listen, Note, and four highlighters. Yellow is important, green is "I like this", blue is a question and pink is "remember". Each has its own sign as well as its colour.
+- Bookmark a page with a red, blue, green or gold ribbon. Write a note on any line. Save a word with its meaning. One Notes list holds them all, and the library lists them from every book.
 - Read your own pages, exactly as they are in the PDF, in a 3D book with paper that bends. The first page becomes the cover, and the book takes the shape and thickness of yours. Turn pages with buttons, keys, dragging or swiping.
 - Press Large text to read the same story in big, clean type, without headers and page numbers.
 - Choose one of five lights. Your place, light and size are kept in this browser.
-- Tap a word to see what it means in that sentence. Explain, simplify or translate a line or a paragraph, or summarise the pages you can see. Help can be in English or any of 10 Indian languages.
-- Hear a word or an answer aloud, in English, Hindi or Marathi.
-- Highlight lines and find them again in the book's Notes list.
-- Listen from any sentence, at 0.75 to 2 times the speed. The spoken sentence is tinted and underlined, and the pages turn by themselves.
+- See what a word means in its sentence. Explain, simplify or translate a line or a paragraph, or summarise the pages you can see, in any of the 11 languages, and hear the answer.
+- Ask the book a question, typed or spoken. The answer comes only from the pages you have reached and shows the line it came from.
+- Catch up on the story so far, or answer three small questions to help you remember it.
+- Find words, open a chapter or go to a page, then go back to where you were.
+- Fill the whole screen with the book, or zoom in on a page.
+- Listen from any sentence, at 0.75 to 2 times the speed. The storyteller slows down in sad parts and speeds up in tense ones. The spoken sentence is tinted and underlined, on scans too, and the pages turn by themselves. A sleep timer can stop the story.
+- Choose your device's own voice instead: it is free and may work offline.
+- **Eyes-free mode** needs no screen. Tap to play or pause, swipe to move, and hold to speak: "Where am I?", "Explain this", "What has happened so far?" Every action also has a key and a button.
 
 | Key | Action |
 | --- | --- |
+| ? | Show all the keys |
 | Space | Start, pause or continue |
+| F | Full screen |
+| E | Eyes-free mode |
+| Hold V | Speak to the book |
+| X, S, C | Explain the line, summarise the pages, catch me up |
+| R, W | Repeat the sentence, say where I am |
+| + and - | Read faster or slower |
 | Left / Right, or Page Up / Page Down | Turn the page |
 | Arrow keys, on a sentence | Move between sentences |
 | Shift + arrow keys, on a sentence | Choose a word |
 | M, on a sentence | Meaning of the chosen word |
-| H, on a sentence | Highlight it, or remove the highlight |
-| B, on a sentence | Bookmark the page, or remove the bookmark |
-| N, on a sentence | Write a note on the page |
+| H, B, N | Highlight the line, bookmark the page, write a note on the line |
 | Enter, on a sentence | Listen from there |
 
-## Planned, not working yet
-
-- Reading without seeing: control by voice, touch or keyboard
-- Recall questions, and saved words
-- Eight more Indian languages
+The single-letter keys can be turned off under More, for people whose screen reader or voice control uses them.
 
 ## Where your book goes
 
@@ -60,6 +66,9 @@ The file, its text and its narration stay in your browser. The server keeps noth
 - **A page with real text** is read on your device, free. The server tidies the text and forgets it.
 - **A scanned page, a photo, or text damaged by an old font** is sent to Sarvam as a picture, up to three pages at a time, as you reach it.
 - **A line you ask to hear or explain** is sent to Sarvam once. The answer is then kept in your browser.
+- **A question about the story** is sent with lines you have already reached. Later lines are left out before anything is sent.
+- **While the story is read aloud**, its paragraphs are sent to find their mood. Turn off "Storyteller moods" under More to stop this.
+- **What you say to the book** is recorded only while you hold the key or button, sent to Sarvam to be written down, and not kept by Rebound. Silence is not sent.
 
 ## Books that come with it
 
@@ -76,7 +85,7 @@ Nobody signs in. The code is ready for later: on a public server, setting `JUDGE
 | Limit | Amount |
 | --- | --- |
 | Everyone together, each day | ₹100, or the amount in `REBOUND_DAY_RUPEES` |
-| Each visitor (one internet address), each day, on a public server | 6 scanned pages, 15,000 letters of narration, 200 questions, 10,000 letters of translation |
+| Each visitor (one internet address), each day, on a public server | 6 scanned pages, 15,000 letters of narration, 200 questions, 10,000 letters of translation, 10 minutes of speaking, 400 small choices (spoken commands, moods and checked answers) |
 
 To stop every paid call, set `REBOUND_PAID=off`, or set the key `rebound:off` to `1` in the online counter, which works at once. A public server also needs that counter (Upstash Redis). Without it, no paid calls are made. The counter holds only daily numbers under a scrambled visitor code, for two days.
 
@@ -85,7 +94,9 @@ To stop every paid call, set `REBOUND_PAID=off`, or set the key `rebound:off` to
 - Some Hindi and Marathi PDFs give damaged text, so their pages are scanned and cost money.
 - Numbered lists can split after the number.
 - **Do not put this version on a public address.** It has not been moved to Vercel yet. Sign-in and the limits are built, but have not been tried with real Google sign-in or a real online counter.
-- Real Sarvam calls have been tried on one 4-page English PDF and on one made-up page photo each in English, Hindi and Marathi. The automated tests use simulated replies.
+- Every Sarvam service has been tried for real, but with little text: one made-up page, one voice and one spoken question in each language. The automated tests use simulated replies.
+- In eyes-free mode, the app's own messages are in English. The story and the answers are in your languages.
+- No blind reader has tried Rebound yet, and it has not been tried with a screen reader, on a real phone, or in Safari or Firefox.
 - Clearing the browser's data removes your books and notes, and nothing moves between devices. Everyone who uses the same browser shares one library.
 - People on the same office or college network share one visitor's daily limit.
 - Time left is a guess from the length of the text, at about 170 words a minute.
@@ -106,6 +117,10 @@ To stop every paid call, set `REBOUND_PAID=off`, or set the key `rebound:off` to
 | `static/book.js` | Draws the 3D book |
 | `static/letters.js` | Finds each word on the picture of a page |
 | `static/pdf.js` | Reads PDFs and photos in the browser (PDF.js, Apache 2.0) |
+| `static/scan.js` | Finds each word on a scanned page |
+| `static/menu.js` | The small menu beside a word, with highlighters and ribbons |
+| `static/story.js` | Chapters, search, questions about the story |
+| `static/listen.js` | Eyes-free mode, the microphone and the device's voice |
 | `static/help.js` | Asks for help with words and text, and saves the answers |
 | `static/entry.js` | The sign-in window |
 | `static/home.js` | The steps shown on the landing page |
@@ -131,4 +146,4 @@ Open http://localhost:8000/test. It checks bad requests, opens a file page by pa
 
 ## Privacy and credits
 
-Scanned pages, and any text you ask to hear, explain or translate, are sent to Sarvam. Add only books you have the right to use. Fonts are Tiro Devanagari Marathi, Mukta, Google Sans and Host Grotesk, under the SIL Open Font License in `static/fonts/`.
+Scanned pages, your spoken questions, and any text you ask to hear, explain or translate are sent to Sarvam. Add only books you have the right to use. Fonts are the Tiro family, Noto Serif (Gujarati, Malayalam and Odia), Mukta, Google Sans and Host Grotesk, under the SIL Open Font License in `static/fonts/`.

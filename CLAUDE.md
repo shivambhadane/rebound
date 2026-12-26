@@ -1,6 +1,6 @@
 # Rebound
 
-Turns a scan of a Marathi, Hindi or English book page into a clean page to read and hear. Solo hackathon entry; submit by 6 PM on 29 Dec 2026, with no new features after 28 Dec. Setup and file list: `README.md`. Architecture, design, decisions and testing: `docs/`. Update the matching document when something changes.
+Turns a PDF, scan or photo, in English or 10 Indian languages, into a book to read, understand and hear. Solo hackathon entry; submit by 6 PM on 29 Dec 2026, with no new features after 28 Dec. Setup and file list: `README.md`. Architecture, design, decisions and testing: `docs/`. Update the matching document when something changes.
 
 ## Commands
 
@@ -16,7 +16,7 @@ Turns a scan of a Marathi, Hindi or English book page into a clean page to read 
 - Raise every `v` in `static/index.html` when a file in `static/` changes, and add new script files to its import map. Otherwise browsers can keep running an old copy.
 - Plain HTML, CSS and JavaScript. No build step, framework or database; the one exception is the online counter in `limits.py`. PDF.js is copied into `static/vendor/`.
 - An added book shows the PDF's own pages, one for one. Never re-set, crop or reorder them; `static/letters.js` finds the words on them. Large text is the reader's choice, and the free books always use it.
-- The library is `static/shelves.js`; notes and bookmarks are in `static/app.js`, tied to a line's key and never to a page number.
+- The library is `static/shelves.js`; notes, highlights, bookmarks and saved words are in `static/app.js`, tied to a line's key and never to a page number.
 - Books in `static/books/` must be out of copyright. Never publish the owner's own books.
 - Never commit anything from `testingbooks/` or `book/`.
 
@@ -26,18 +26,21 @@ Turns a scan of a Marathi, Hindi or English book page into a clean page to read 
 - Real Sarvam calls spend the owner's credits. Tests use simulated replies; ask before making a paid call.
 - The key lives in `.env` only, never in `.env.example`. Never log the key or book text.
 - Reader-facing errors are plain words that say what to try next, never raw API errors.
-- For questions about a story, remove unread text in code before the call. Do not rely on a prompt.
+- For questions about a story, remove unread text in code before the call (`readSoFar` in `static/story.js`). Do not rely on a prompt.
 - Every paid call goes through `paid()` in `app.py`, which checks the sign-in on a public server and counts the call against the daily limits.
 - Sign-in lives in `access.py` and is on hold: keep it off unless asked. Store no names or emails, and never commit or log the judge code.
+- The sample book and the device's voice make no paid calls. A silent recording is never sent.
 - Audio is cached by text and voice. Never pay twice for the same sentence.
 - Highlights, notes, progress and settings stay in the reader's browser.
 
 ## Interface
 
 - Every feature works by keyboard and screen reader: visible focus, named controls, 4.5:1 text contrast, 44px targets, reduced motion respected.
-- Never use colour alone to show state.
+- Never use colour alone to show state. Each highlighter in `static/menu.js` has a name, a meaning and a sign.
+- In eyes-free mode (`static/listen.js`) every action gives a sound or words, and works by touch, key, button and voice.
+- A new shortcut goes in `KEYS` in `static/app.js`, the list in `static/index.html` and `README.md`.
 - Space plays and pauses, except when a button or link has focus.
-- Colours are variables at the top of `static/style.css`. Stories use Tiro, controls Google Sans and headings Host Grotesk; Mukta covers Hindi and Marathi labels.
+- Colours are variables at the top of `static/style.css`. Stories use Tiro, controls Google Sans and headings Host Grotesk; Mukta covers Hindi and Marathi labels. Other scripts come in by `unicode-range` under the name Tiro.
 
 ## Done means
 

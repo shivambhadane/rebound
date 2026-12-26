@@ -38,8 +38,8 @@ flowchart TB
 | Part | Now | At release |
 | --- | --- | --- |
 | Opening a file, keeping books and audio | In the browser | The same |
-| Sarvam products | Document AI, Bulbul, 105B and Translate | All six |
-| Languages | Marathi, Hindi, English | 10 Indian languages and English |
+| Sarvam products | All six | The same |
+| Languages | 10 Indian languages and English | The same |
 | Web files | `static/` | `public/`, on Vercel |
 | Sign-in | Built, switched off | Off; an upgrade for later |
 | Limits on paid calls | Built, with a pretend counter in the tests | The same, with a real Upstash counter |
@@ -52,12 +52,14 @@ flowchart TB
 | `POST /api/pages` | Send up to 3 page pictures to be read | Built |
 | `GET /api/pages/{job_id}` | Working, failed or the clean pages | Built |
 | `POST /api/speech` | Audio for one sentence | Built |
-| `POST /api/help` | Meaning of a word; explain, simplify or summarise a line, paragraph or page | Built; catch-up planned |
+| `POST /api/help` | Meaning of a word; explain, simplify or summarise a line, paragraph or page | Built |
 | `POST /api/translate` | Translate a sentence or paragraph | Built |
 | `GET`, `POST`, `DELETE /api/session` | See, start or end a sign-in | Built |
-| `POST /api/moods` | Mood of up to 10 paragraphs | Planned |
-| `POST /api/voice` | A recording becomes a command or an answer | Planned |
-| `POST /api/recall` | Create or check recall questions | Planned |
+| `POST /api/recap` | The story so far, in up to five points | Built |
+| `POST /api/ask` | Answer a question, and name the line that shows it | Built |
+| `POST /api/recall`, `/api/recall/check` | Three questions; yes, partly or not yet | Built |
+| `POST /api/moods` | Mood of up to 10 paragraphs | Built |
+| `POST /api/voice` | A recording becomes words and a command | Built |
 
 `/test` appears only when `REBOUND_TEST=1`. Keep it off on a public server.
 
@@ -69,12 +71,42 @@ flowchart TB
 - **Summaries** are asked for as a start, a middle and an end, so the end is not lost.
 - An answer that cannot be used is asked for once more, with more freedom.
 
+## Which Sarvam service does what
+
+| Service | Job |
+| --- | --- |
+| Document AI | Reads scans and photos, with the place of each block |
+| Bulbul v4 Flash | The storyteller, one voice for each language |
+| 105B | Meanings, explanations, summaries, catch-up, questions and recall |
+| Prism | Quick choices: which command was spoken, the mood of a paragraph, whether a recalled answer is right |
+| Saaras v4 | Writes down what the reader says, in any of the 11 languages |
+| Translate | Lines and paragraphs, when the reader asks |
+
+## Questions without spoilers
+
+`static/story.js` decides what may be sent. The last line counted as read is the last one on the open pages, or in eyes-free mode the line the voice has reached. `readSoFar()` cuts everything after it, then picks up to 12,000 letters: the newest lines, and older ones that share a word with the question. The server never sees the rest, so no wording of a question can bring it out. The answer names a line, which is shown as a link. If the lines do not hold the answer, the reader is told so.
+
+## Eyes-free mode and the voice
+
+`static/listen.js` covers the screen with one large button and a row of small ones. `app.js` hands it the moves it may make.
+
+1. The reader holds the button or V. The browser records up to 25 seconds and measures how loud it was.
+2. A silent recording stops here. Sarvam once turned silence into a word that nobody said.
+3. `/api/voice` sends the rest to Saaras, then asks Prism which of 20 things was meant. A command that changes something needs a certainty of 0.6. Answers need less, because they change nothing.
+4. The page does it, or sends the question to `/api/ask`. The answer is spoken, and the story goes on.
+
+Short tones mark listening, heard, thinking, done and the ends of the book. Messages use the device's voice when it has one, because that is free and quick, or else the storyteller's.
+
+**Moods:** as the storyteller reads, Prism names the mood of the next paragraphs. This changes only the speed (by a few percent) and the length of the pauses. The sample book has its moods written in, and the device's voice has none.
+
+**Device voice:** chosen under More, and used by itself when the day's limit is reached or the connection is lost.
+
 ## Library and notes
 
 `static/shelves.js` draws the library. For each book, `localStorage` holds the reader's place, highlights, bookmarks, notes, the share read, the letters left, and whether it is finished.
 
 - **New versions:** `index.html` gives every file a version number, through an import map for the scripts. Raise it with each change, or a browser may keep an old copy for hours. A tab opened before a change loads itself again when a book or the library is opened.
-- **Notes and bookmarks** are tied to the first line of a page, not to a page number, because page numbers change with the text size.
+- **Notes, highlights and saved words** are tied to their line, and a bookmark to the first line of its page. Page numbers are never used, because they change with the text size.
 - **Status** follows from the place: past the first line is Reading, and arriving at the last line is Finished. The reader can change Finished by hand.
 - **Covers** are small pictures of page 1, kept in IndexedDB with the narration. The empty edge around a printed cover is cut off. Books whose first page is text get a cloth cover.
 
@@ -99,7 +131,7 @@ Off until `JUDGE_CODE` or `GOOGLE_CLIENT_ID` is set. While it is off, visitors a
 `static/book.js` draws the real book with WebGL2: a cover, paper that bends, a desk and five lights. It began as `design/rebound-real-book.html`. `app.js` gives it the sentences; it reports page turns and taps.
 
 - **Real pages:** an added book shows the PDF's own pages. PDF.js draws each page near the reader, and it is printed on the paper unchanged. If page 1 is a picture it becomes the front cover. The book's shape comes from a page in the middle of the PDF, and its thickness from the number of pages. Printed page numbers decide which pages go on the right.
-- **Words on real pages:** `letters.js` matches the letters of each sentence to the letters PDF.js reports, so taps, highlights and the voice work on the page itself. Scans have no letters to match, so there only listening and help from the keyboard work; Large text does the rest.
+- **Words on real pages:** `letters.js` matches the letters of each sentence to the letters PDF.js reports, so taps, highlights and the voice work on the page itself. On a scan, Document AI gives the box and the printed lines of each block, and `scan.js` finds the words inside it from the rows of ink and the gaps between them. If that fails, listening and the keyboard still work, and Large text does the rest.
 - **Large text:** the story set in type, for free books and for readers who ask for it.
 - **Splitting (large text):** each word is measured once, then the whole book is split with arithmetic. A new text size splits it again and returns to the same sentence. A sentence moves whole to the next page when that leaves a gap of under three lines; otherwise it runs on.
 - **Drawing:** only pages within one turn are drawn ahead, and far ones are deleted.
@@ -123,4 +155,5 @@ Off until `JUDGE_CODE` or `GOOGLE_CLIENT_ID` is set. While it is off, visitors a
 - Logs hold an error's type and status, never the key or book text.
 - Readers see plain messages, never raw errors.
 - Unread text is removed in code before a question is sent.
+- A recording is held in memory while it is written down, and never saved.
 - The same page pictures use the same job key, so sending them again should not start a second paid scan.

@@ -1,6 +1,6 @@
 # Testing
 
-As of 25 Dec 2026, all 86 automated tests pass. They use simulated Sarvam replies and cost nothing.
+As of 27 Dec 2026, all 116 automated tests pass. They use simulated Sarvam replies and cost nothing.
 
 ## Run the tests
 
@@ -46,13 +46,27 @@ To test by hand, start the server with `REBOUND_TEST=1 .venv/bin/uvicorn app:app
 | Real pages: speed | A 768-page book opens in 0.8 seconds; pages turn at 60 frames a second, with 2 slow frames in 8 turns |
 | Saved 4-page English book in the new reader | All 119 sentences are laid out, across 13 page turns; a turn starts in under 0.1 seconds |
 
+| Notes, highlighters, ribbons, search, recall, saved words, sleep timer, device voice | 22 checks pass with simulated replies in the 3D book, and 22 in the plain reader, mostly by keyboard |
+| Eyes-free mode | 30 checks pass by keyboard and 15 by touch at phone size, with a pretend microphone and a pretend device voice: moves, answers, a blocked microphone, and Escape while recording |
+| Contrast, button sizes and less motion | 68 checks pass: every tab and menu in all five lights has text contrast of at least 4.5:1 and buttons of at least 44 pixels |
+| Moving from the last version, in Brave | 10 checks pass: old highlights and bookmarks are kept, and the new files load after one refresh |
+| Real voices | One sentence was narrated in each of the 11 languages |
+| Real speech to text | One spoken question in each of the 11 languages was written down correctly. The Punjabi one came back in Hindi letters |
+| Real commands | 20 of 22 typed phrases in English, Hindi and Marathi were understood. The two misses were taken as questions, so nothing was changed by mistake |
+| Real scans in the 8 new languages | One made-up page each: 90% of the letters matched in Bengali, and more in the rest. Words were tapped on the Tamil, Punjabi, Malayalam and Odia pages |
+| Real spoken questions, from the browser to the answer | Two, in English and Hindi. The answer began 0.8 to 0.9 seconds after the key was let go, using a local server. A silent recording was stopped before it was sent |
+
+The voices and questions above were made by a computer, so real people, accents and noisy rooms are untested.
+
 Not tried yet: a real phone (only phone size and touch in Chrome), Safari, Firefox and a screen reader.
 
 Not tried yet: photos taken with a phone, old printed books, old Hindi or Marathi fonts, real Google sign-in, and a real online counter for the limits.
 
 ## Known faults
 
-- On scanned pages the voice plays, but the sentence is not marked on the page and words cannot be tapped. Large text does both.
+- On a scan, a word can sometimes not be found, so a tap there does nothing. Large text always works.
+- Messages in eyes-free mode are in English only.
+- "इसका मतलब क्या है?" (what does this mean?) is taken as a question about the story, not as a request to explain the line.
 - Numbered lists can split after the number.
 - Help in Hindi for a Marathi book sometimes comes back partly in Marathi.
 - The "simpler" word can be wrong. For कल meaning yesterday, it gave परसों.
@@ -67,7 +81,7 @@ Leave a result blank until it is measured.
 | A 200-page text PDF shows its first page in under 5 seconds | Passed on a laptop: 265 pages in 2.1 to 2.7 seconds, using a local server |
 | 18 of 20 word meanings fit the sentence | English: passed, all 20 new words accepted by the owner. Hindi and Marathi: 20 new words were all answered, and need the owner to judge them |
 | Word answers appear in under 4 seconds for 9 of 10 taps | 46 of 46, measured from the server to Sarvam and back; the browser and Vercel are not included |
-| 9 of 10 spoken commands work in Hindi, Marathi and English | |
+| 9 of 10 spoken commands work in Hindi, Marathi and English | 20 of 22 as typed phrases; not yet measured with people speaking |
 | 3 of 3 people finish the sample with the screen covered | |
 | The sample opens in 10 runs out of 10 | |
 

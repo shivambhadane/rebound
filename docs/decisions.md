@@ -4,6 +4,15 @@ Newest first. Add a row when a choice would be hard to guess from the code.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 27 Dec | A silent recording is never sent | Sarvam turned silence into a Tamil "yes", and it costs money |
+| 27 Dec | A spoken command must be sure before it changes anything; a question need not be | A wrong page turn confuses someone who cannot see it. A wrong answer changes nothing |
+| 27 Dec | The sample book has fixed moods, and the device's voice has none | Both promise to cost nothing |
+| 26 Dec | In eyes-free mode, a reader has read only as far as the voice | What is on the open page has not been heard yet, and could spoil the story |
+| 26 Dec | A tap opens a small menu, not the meaning | The owner found highlights and notes hard to use, in a separate panel |
+| 26 Dec | Each highlighter has a meaning and a sign, not only a colour | Readers who cannot tell the colours apart need them too, and so does the list of notes |
+| 26 Dec | Notes belong to a line, not to a page | A note is about something. The page changes with the text size |
+| 26 Dec | Moods change only speed and pauses | A new tone would mean paying for new audio, and the story should keep one storyteller |
+| 26 Dec | Messages in eyes-free mode use the device's voice first | They must come at once and cost nothing |
 | 26 Dec | Files carry a version number in their address | Brave kept an old copy of the book after a refresh, so the owner saw the old design |
 | 26 Dec | Reset asks whether to keep the notes | Starting again is common, and losing notes by surprise is not acceptable |
 | 26 Dec | An added book shows the PDF's own pages, not our setting of its text | A reader wants the book they added: its fonts, pictures and page order |
