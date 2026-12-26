@@ -74,3 +74,10 @@ def test_no_credit_is_explained_without_raw_errors(server):
     with pytest.raises(sarvam.SarvamError) as caught:
         sarvam.speak("hi", "en-IN")
     assert caught.value.paused and "secret" not in caught.value.message
+
+
+@pytest.mark.parametrize("code, says", [("rate_limit_exceeded_error", "in a minute"), ("insufficient_quota_error", "usage limit")])
+def test_busy_and_out_of_credit_are_told_apart(server, code, says):
+    server[1]["text-to-speech"] = 429, {"error": {"message": "secret detail", "code": code, "request_id": "r"}}
+    with pytest.raises(sarvam.SarvamError, match=says):
+        sarvam.speak("hi", "en-IN")

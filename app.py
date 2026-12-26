@@ -5,7 +5,7 @@ import io
 import logging
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Path as Segment, Request
@@ -28,6 +28,8 @@ logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("rebound")
 
+MAX_STORY = 14_000  # Letters sent with one question.
+MAX_RECORDING = 1024 * 1024
 MAX_PICTURES = 3
 MAX_PICTURE_BYTES = 4 * 1024 * 1024  # Vercel refuses requests over 4.5 MB.
 
@@ -184,6 +186,104 @@ def translate(body: TranslateRequest, request: Request):
     return {"answer": paid(request, "translate", letters, sarvam.translate, parts, body.language, body.help_language)}
 
 
+Line = Annotated[str, Field(max_length=600)]
+
+
+class Story(BaseModel):
+    """Lines the reader has already read. The browser leaves the rest out, so no answer can give the story away."""
+
+    lines: list[Line] = Field(min_length=1, max_length=400)
+    language: str
+    help_language: str
+
+
+class Question(Story):
+    question: str = Field(min_length=1, max_length=500)
+
+
+def check_story(body: Story) -> None:
+    if body.language not in sarvam.LANGUAGES or body.help_language not in sarvam.LANGUAGES:
+        raise Problem(400, "Please choose one of the listed languages.")
+    if sum(map(len, body.lines)) > MAX_STORY:
+        raise Problem(413, "That is too much text at once. Please try again from another page.")
+
+
+@app.post("/api/recap")
+def recap(body: Story, request: Request):
+    """The story so far, in up to five points."""
+    check_story(body)
+    points = paid(request, "help", 1, sarvam.recap, body.lines, body.language, body.help_language)
+    return {"unsure": not points, "points": points or []}
+
+
+@app.post("/api/ask")
+def ask(body: Question, request: Request):
+    """Answer a question from the lines sent. line is the place of the one that shows it."""
+    check_story(body)
+    answer = paid(request, "help", 1, sarvam.ask, body.question.strip(), body.lines, body.language, body.help_language)
+    return {"unsure": answer is None, **(answer or {})}
+
+
+@app.post("/api/recall")
+def recall(body: Story, request: Request):
+    """Three questions about the lines sent."""
+    check_story(body)
+    questions = paid(request, "help", 1, sarvam.recall, body.lines, body.language, body.help_language)
+    return {"unsure": not questions, "questions": questions or []}
+
+
+class Reply(BaseModel):
+    question: str = Field(min_length=1, max_length=600)
+    answer: str = Field(min_length=1, max_length=600)
+    line: str = Field("", max_length=600)
+    reply: str = Field(min_length=1, max_length=1_000)
+
+
+@app.post("/api/recall/check")
+def check_recall(body: Reply, request: Request):
+    """yes, partly or not_yet. Never a mark."""
+    return {"result": paid(request, "choose", 1, sarvam.check_recall, body.question, body.answer, body.line, body.reply)}
+
+
+class Paragraphs(BaseModel):
+    paragraphs: list[Annotated[str, Field(min_length=1, max_length=1_500)]] = Field(min_length=1, max_length=10)
+
+
+@app.post("/api/moods")
+def moods(body: Paragraphs, request: Request):
+    """The mood of each paragraph, for the storyteller's pace."""
+    return {"moods": paid(request, "choose", 1, sarvam.moods, body.paragraphs)}
+
+
+RECORDINGS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/wav": "wav", "audio/mpeg": "mp3"}
+
+
+@app.post("/api/voice")
+async def hear(request: Request):
+    """What the reader said, and what they want. The recording is not kept."""
+    too_long = Problem(413, "That was too long. Please ask in under 25 seconds.")
+    if int(request.headers.get("content-length") or 0) > MAX_RECORDING + 16 * 1024:
+        raise too_long
+    async with request.form(max_files=1, max_fields=1) as form:
+        sent = form.get("audio")
+        recording = await sent.read(MAX_RECORDING + 1) if isinstance(sent, UploadFile) else b""
+        mime = (sent.content_type or "").split(";")[0] if isinstance(sent, UploadFile) else ""
+        seconds = str(form.get("seconds") or "")
+    if len(recording) > MAX_RECORDING:
+        raise too_long
+    if not recording or mime not in RECORDINGS:
+        raise Problem(400, "Nothing was recorded. Hold the button while you speak.")
+    # The browser says how long it is, but a small file cannot claim to be shorter than its size allows.
+    length = max(int(seconds) if seconds.isdecimal() else 0, len(recording) // 32_000, 1)
+    heard, language = await run_in_threadpool(
+        paid, request, "listen", min(length, 30), sarvam.listen, recording, f"question.{RECORDINGS[mime]}", mime
+    )
+    if not any(c.isalnum() for c in heard):
+        return {"heard": "", "language": "", "command": "unclear"}
+    wanted = await run_in_threadpool(paid, request, "choose", 1, sarvam.command, heard)
+    return {"heard": heard, "language": language if language in sarvam.LANGUAGES else "", "command": wanted}
+
+
 def as_pdf(pictures: list[bytes]) -> bytes:
     """One document, so that one scan job numbers the pages in order."""
     try:
@@ -216,7 +316,7 @@ async def scan_pages(request: Request):
     if sum(map(len, pictures)) > MAX_PICTURE_BYTES:
         raise too_large
     if language not in sarvam.VOICES:
-        raise Problem(400, "Please choose Marathi, Hindi or English.")
+        raise Problem(400, "Please choose one of the listed languages.")
     document = await run_in_threadpool(as_pdf, pictures)
     # The same pictures give the same key, so asking twice is paid for once.
     digest = hashlib.sha256(language.encode())
@@ -252,7 +352,7 @@ class SpeechRequest(BaseModel):
 def speak(body: SpeechRequest, request: Request):
     """One sentence as an MP3. The browser keeps it, so it is paid for once."""
     if body.language not in sarvam.VOICES:
-        raise Problem(400, "Please choose Marathi, Hindi or English.")
+        raise Problem(400, "Please choose one of the listed languages.")
     if not any(c.isalnum() for c in body.text):
         raise Problem(400, "There are no words to read in this line.")
     clip = paid(request, "speech", len(body.text), sarvam.speak, body.text, body.language)

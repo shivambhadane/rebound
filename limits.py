@@ -18,9 +18,10 @@ log = logging.getLogger("rebound.limits")
 INDIA = timezone(timedelta(hours=5, minutes=30))
 TWO_DAYS = 2 * 24 * 60 * 60
 # For each reader, each day.
-VISITOR = {"scan": 6, "speech": 15_000, "help": 200, "translate": 10_000}  # Pages, letters, questions, letters.
+# Pages, letters, questions, letters, seconds, choices.
+VISITOR = {"scan": 6, "speech": 15_000, "help": 200, "translate": 10_000, "listen": 600, "choose": 400}
 # What one of each costs, in thousandths of a rupee, before GST.
-PRICE = {"scan": 500, "speech": 2, "help": 20, "translate": 2}
+PRICE = {"scan": 500, "speech": 2, "help": 60, "translate": 2, "listen": 9, "choose": 15}
 DAY_RUPEES = 100  # For everyone together.
 READERS_SHARE = 0.6  # Readers stop here, so there is always something left for judges.
 JUDGE_TIMES = 3  # A judge may use this many times a reader's limit.
@@ -28,6 +29,8 @@ REACHED = {
     "scan": "You have reached today's limit for reading scanned pages. Pages with real text still open.",
     "speech": "You have reached today's limit for new narration. Lines you have already heard still play.",
     "help": "You have reached today's limit for new questions. Answers you already have are saved.",
+    "listen": "You have reached today's limit for speaking to the book. You can still type a question.",
+    "choose": "You have reached today's limit for this. Reading and listening still work.",
     "translate": "You have reached today's limit for translation. Explanations still work.",
 }
 PAUSED = "This is paused for now, to keep costs safe. The sample story and anything you have already opened still work."

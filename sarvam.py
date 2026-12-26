@@ -20,7 +20,18 @@ VOICES = {
     "mr-IN": "rupali_mr_stories",
     "hi-IN": "shubh_hi_stories_dramatic",
     "en-IN": "ishita_en_stories",
+    "bn-IN": "arnab_bn_conversation",
+    "gu-IN": "pooja_gu_conversational",
+    "kn-IN": "chaitra_kn_narration",
+    "ml-IN": "nimisha_ml_companion",
+    "od-IN": "soumya_or_stories",
+    "pa-IN": "harpreet_pa_narration",
+    "ta-IN": "gokul_ta_narration",
+    "te-IN": "chiranjeevi_te_stories",
 }
+
+EARS_MODEL = "saaras:v4"
+CHOICE_MODEL = "sarvam-prism"
 
 CHAT_MODEL = "sarvam-105b-conversations"
 TRANSLATE_MODEL = "sarvam-translate:v1"
@@ -66,6 +77,8 @@ def _friendly(error: Exception, action: str) -> SarvamError:
     # Log the status only: the full error can hold headers and book text.
     status = getattr(error, "status_code", None)
     log.warning("%s failed: %s, status %s", action, type(error).__name__, status)
+    if status == 429 and "rate_limit" in str(getattr(error, "body", "")):
+        return SarvamError(f"{action} is very busy right now. Please try again in a minute.", True)
     if status in (402, 429):
         return SarvamError(f"{action} is paused for now because the usage limit was reached. Please try later.", True)
     if status in (401, 403):
@@ -153,6 +166,26 @@ TASKS = {
     ),
     "simplify": "Rewrite `text` in {book} with easier words and the same meaning, in at most two short sentences.",
     "summarise briefly": "Say what happens in `text` in {help}, in one short sentence. Keep each name as it is written.",
+    "recap": (
+        "`lines` is what the reader has read so far, in order. Remind them of it in {help}, so they can go on reading. "
+        "Write one short, complete sentence in each field, oldest first. Choose what matters most for going on, not "
+        "small details. Two or three are enough for a short text: leave the other fields empty. "
+        "Never repeat a point, and never mention the lines themselves. Keep each name as it is written."
+    ),
+    "ask": (
+        "`lines` is what the reader has read so far, with a number for each line. Answer `question` from these lines "
+        "only, in {help}, in at most two short sentences. If the question is about a word or a line, explain it as it is "
+        "used there. If the lines do not hold the answer, set unsure to true. "
+        "Never say or guess what happens later, and never mention a line number in the answer.\n"
+        "line: the number of the one line that shows the answer best, as digits."
+    ),
+    "recall": (
+        "`lines` is what the reader has just read, with a number for each line. Write three easy questions that help "
+        "them remember it, in {help}. Ask about what happened, who did it or why, and only when the lines say so. "
+        "Each question must have one clear answer in the lines, and must not give away its own answer.\n"
+        "For each question write answer: the answer in one short sentence in {help}, and line: the number of the one "
+        "line that shows it, as digits."
+    ),
     # Three parts, because one answer in easy English often stopped near the beginning.
     "summarise": (
         "Summarise `text` in {help}. Write one short sentence in each field, and join small events together.\n"
@@ -166,7 +199,9 @@ LONGEST = 2  # Sentences in an explanation.
 BEFORE = 400  # Letters of the story sent before a line, to show who "she" is.
 
 
-def _ask(task: str, content: dict, fields: list[str], needed: str, english: bool) -> dict | None:
+def _ask(
+    task: str, content: dict, fields: list[str], needed: str, english: bool, room: int = 400
+) -> dict | None:
     """Ask for the named text fields. Returns None when the text is not enough to tell."""
     if english:
         task += EASY_ENGLISH
@@ -186,7 +221,7 @@ def _ask(task: str, content: dict, fields: list[str], needed: str, english: bool
                     {"role": "user", "content": json.dumps(content, ensure_ascii=False)},
                 ],
                 temperature=temperature,
-                max_tokens=400,
+                max_tokens=room,
                 response_format={
                     "type": "json_schema", "json_schema": {"name": "help", "strict": True, "schema": schema},
                 },
@@ -276,3 +311,164 @@ def translate(parts: list[str], source: str, target: str) -> str:
         )
     except (ApiError, httpx.HTTPError) as error:
         raise _friendly(error, "Translation") from None
+
+
+def _numbered(lines: list[str]) -> str:
+    return "\n".join(f"{number} {line}" for number, line in enumerate(lines, start=1))
+
+
+def _line(answer: str, lines: list[str]) -> int | None:
+    """The place in the list that the model named, or None if it named none."""
+    found = re.search(r"\d+", answer)
+    number = int(found.group()) - 1 if found else -1
+    return number if 0 <= number < len(lines) else None
+
+
+def _about(task: str, language: str, help_language: str) -> str:
+    book, helper = LANGUAGES[language], LANGUAGES[help_language]
+    return TASKS[task].format(book=book, help=helper) + _write_in(helper, help_language, book)
+
+
+def recap(lines: list[str], language: str, help_language: str) -> list[str] | None:
+    """The story so far, in up to five sentences."""
+    fields = [f"point{number}" for number in range(1, 6)]
+    found = _ask(
+        _about("recap", language, help_language), {"lines": "\n".join(lines)}, fields, "point1",
+        help_language == "en-IN", 600,
+    )
+    return found and list(dict.fromkeys(point for point in found.values() if point))
+
+
+def ask(question: str, lines: list[str], language: str, help_language: str) -> dict | None:
+    """An answer from what has been read, and the line that shows it."""
+    content = {"lines": _numbered(lines), "question": question}
+    found = _ask(
+        _about("ask", language, help_language), content, ["answer", "line"], "answer", help_language == "en-IN"
+    )
+    if found is None:
+        return None
+    return {"answer": " ".join(text.split_sentences(found["answer"])[:3]), "line": _line(found["line"], lines)}
+
+
+def recall(lines: list[str], language: str, help_language: str) -> list[dict] | None:
+    """Three questions about what was read, each with its answer and the line that shows it."""
+    names = [(f"question{n}", f"answer{n}", f"line{n}") for n in (1, 2, 3)]
+    found = _ask(
+        _about("recall", language, help_language), {"lines": _numbered(lines)}, [name for each in names for name in each],
+        "question1", help_language == "en-IN", 700,
+    )
+    if found is None:
+        return None
+    asked = [{"question": found[q], "answer": found[a], "line": _line(found[at], lines)} for q, a, at in names]
+    # A question without a line to show for it may be made up.
+    return [each for each in asked if each["question"] and each["answer"] and each["line"] is not None] or None
+
+
+# --- Listening and choosing ---
+
+def listen(recording: bytes, filename: str, mime: str) -> tuple[str, str]:
+    """What the reader said, in the language they said it in."""
+    try:
+        heard = _client().speech_to_text.transcribe(
+            file=(filename, recording, mime), model=EARS_MODEL, mode="transcribe", language_code="unknown",
+            request_options={"timeout_in_seconds": 20, "max_retries": 1},
+        )
+    except (ApiError, httpx.HTTPError) as error:
+        raise _friendly(error, "Listening") from None
+    return (heard.transcript or "").strip(), heard.language_code or ""
+
+
+def _choose(state, questions: dict, action: str) -> dict:
+    """Ask Prism to pick one option for each question. Returns { id: (choice, how sure) }."""
+    try:
+        answers = _client().decisions.create(
+            model=CHOICE_MODEL, state=state, questions=questions,
+            request_options={"timeout_in_seconds": 15, "max_retries": 1},
+        ).answers
+        return {name: (answers[name].choice, answers[name].confidence or 0) for name in questions}
+    except (ApiError, httpx.HTTPError) as error:
+        raise _friendly(error, action) from None
+    except (AttributeError, KeyError, TypeError):
+        log.warning("%s returned a choice that could not be used", action)
+        raise SarvamError(f"{action} did not work this time. Please try again.") from None
+
+
+COMMANDS = {
+    "play": "Start, continue or go on reading aloud",
+    "pause": "Stop, pause, wait or be quiet",
+    "repeat": "Say the last sentence again",
+    "next": "Go forward one sentence, or skip this sentence",
+    "back": "Go back one sentence",
+    "next_page": "Go to the next page",
+    "previous_page": "Go to the page before",
+    "next_chapter": "Go to the next chapter",
+    "go_to_page": "Go to a page with a certain number",
+    "where": "Say which page or chapter this is, or how much is left",
+    "explain": "Explain what this, it or this line means, or say it more simply. Also: I did not understand",
+    "summarise": "Give a short summary of this page",
+    "recap": "Remind them of the whole story so far, or what they have missed",
+    "highlight": "Highlight or mark this line",
+    "bookmark": "Put a bookmark here, or save this page",
+    "faster": "Read faster",
+    "slower": "Read slower",
+    "help": "Help me use this app: what can I say, do or ask here",
+    "leave": "Leave this mode, close the book, or go back to the page view",
+    "question": "Ask about the people or events in the book, or what a certain word means, such as: what does brave mean",
+    "unclear": "None of these, or the words make no sense",
+}
+SURE = 0.6
+ANSWERS = {"where", "explain", "summarise", "recap", "help"}
+
+
+def command(heard: str) -> str:
+    """Which command the reader spoke. unclear when Prism is not sure, so nothing happens by mistake."""
+    question = {
+        "type": "choice", "criteria": COMMANDS,
+        "instructions": "Someone is listening to an audiobook and spoke these words. What do they want? "
+        "They may speak any Indian language or English.",
+    }
+    choice, sure = _choose(heard, {"command": question}, "Listening")["command"]
+    # Answers change nothing in the book, so they need less certainty than acting does.
+    if choice == "question" or (choice in ANSWERS and sure >= SURE / 2):
+        return choice
+    if sure < SURE and heard.rstrip().endswith("?"):
+        return "question"
+    return choice if sure >= SURE else "unclear"
+
+
+MOODS = {
+    "calm": "Peaceful, slow or gentle",
+    "tense": "Danger, fear, anger, a hurry or suspense",
+    "joyful": "Happy, playful, funny or exciting in a good way",
+    "sad": "Loss, loneliness, regret or grief",
+    "neutral": "Facts, plain telling, or none of the others",
+}
+
+
+def moods(paragraphs: list[str]) -> list[str]:
+    questions = {
+        f"p{number}": {
+            "type": "choice", "criteria": MOODS,
+            "instructions": f"What is the mood of paragraph {number}? A storyteller will read it aloud.",
+        }
+        for number in range(1, len(paragraphs) + 1)
+    }
+    state = {f"paragraph {number}": words for number, words in enumerate(paragraphs, start=1)}
+    found = _choose(state, questions, "Storytelling")
+    return [choice if sure >= SURE else "neutral" for choice, sure in found.values()]
+
+
+def check_recall(question: str, answer: str, line: str, reply: str) -> str:
+    """yes, partly or not_yet."""
+    judged = {
+        "type": "choice",
+        "instructions": "Compare `reply` with `answer`. Does the reply show that the reader remembers it? "
+        "Ignore spelling, grammar, length and language.",
+        "criteria": {
+            "yes": "The reply has the main idea of the answer, in any words",
+            "partly": "The reply has some of it, or is close but leaves out something important",
+            "not_yet": "The reply is wrong, empty, or about something else",
+        },
+    }
+    state = {"question": question, "answer": answer, "line from the book": line, "reply": reply}
+    return _choose(state, {"remembers": judged}, "Checking")["remembers"][0]
