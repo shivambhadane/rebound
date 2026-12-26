@@ -19,6 +19,18 @@ const SCRIPTS = {
   "mr-IN": /\p{Script=Devanagari}/u,
   "hi-IN": /\p{Script=Devanagari}/u,
   "en-IN": /\p{Script=Latin}/u,
+  "bn-IN": /\p{Script=Bengali}/u,
+  "gu-IN": /\p{Script=Gujarati}/u,
+  "kn-IN": /\p{Script=Kannada}/u,
+  "ml-IN": /\p{Script=Malayalam}/u,
+  "od-IN": /\p{Script=Oriya}/u,
+  "pa-IN": /\p{Script=Gurmukhi}/u,
+  "ta-IN": /\p{Script=Tamil}/u,
+  "te-IN": /\p{Script=Telugu}/u,
+};
+const NAMES = {
+  "hi-IN": "Hindi or Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam",
+  "od-IN": "Odia", "pa-IN": "Punjabi", "ta-IN": "Tamil", "te-IN": "Telugu",
 };
 
 /** Group PDF.js text items into paragraphs, keeping the order the PDF gives them. */
@@ -91,12 +103,13 @@ export function usableText(text, language) {
 
 /** Real text in another language than the one chosen, or "" if it matches or cannot be told. */
 export function otherLanguage(text, language) {
-  if (language === "en-IN") {
-    const letters = text.match(/\p{L}/gu) || [];
-    const hindi = letters.filter((letter) => SCRIPTS["hi-IN"].test(letter)).length;
-    return hindi > letters.length * MIN_SCRIPT_SHARE ? "Hindi or Marathi" : "";
+  const letters = text.match(/\p{L}/gu) || [];
+  for (const [other, name] of Object.entries(NAMES)) {
+    if (SCRIPTS[other].source === SCRIPTS[language].source) continue;
+    if (letters.filter((letter) => SCRIPTS[other].test(letter)).length > letters.length * MIN_SCRIPT_SHARE) return name;
   }
-  // Old Hindi and Marathi fonts store Latin letters too, but never everyday English words.
+  if (language === "en-IN") return "";
+  // Old Indian fonts store Latin letters too, but never everyday English words.
   const words = text.toLowerCase().match(/[a-z]+/g) || [];
   const common = words.filter((word) => ["the", "and", "of", "to", "in", "is", "was"].includes(word)).length;
   return words.length >= 20 && common / words.length > 0.08 ? "English" : "";
@@ -143,6 +156,12 @@ function fit(width, height, wide, tall) {
   return { scale, x: (width - wide * scale) / 2, y: (height - tall * scale) / 2 };
 }
 
+/** Where a page lies on the paper. */
+function framed(width, height, wide, tall) {
+  const { x, y, scale } = fit(width, height, wide, tall);
+  return { x, y, w: wide * scale, h: tall * scale };
+}
+
 async function openPhoto(file) {
   const image = await createImageBitmap(file).catch(() => {
     throw new Error("This photo could not be opened. Try another copy.");
@@ -157,6 +176,10 @@ async function openPhoto(file) {
       return canvas;
     },
     letters: async () => [],
+    async frame(number, width, height) {
+      return framed(width, height, image.width, image.height);
+    },
+    chapters: async () => [],
     async page() {
       return { kind: "scan", empty: true };
     },
@@ -176,7 +199,7 @@ async function openPhoto(file) {
 
 /**
  * Returns { pageCount, title, page(number, language), isBlank(number), picture(number),
- *   shape(), sheet(number, width, height), letters(number, width, height) }. The last three are for the real book.
+ *   shape(), sheet(number, width, height), letters(number, width, height), frame(number, width, height), chapters() }.
  * Errors carry a message written for the reader.
  */
 export async function openBook(file) {
@@ -269,6 +292,26 @@ export async function openBook(file) {
         if (Math.abs(b) > Math.abs(a)) return []; // Text up the side of the page.
         return [{ text: item.str, x: left, y: foot, w: item.width * scale, size: Math.hypot(c, d) }];
       });
+    },
+
+    async frame(number, width, height) {
+      const size = (await document_.getPage(number)).getViewport({ scale: 1 });
+      return framed(width, height, size.width, size.height);
+    },
+
+    /** The chapters the PDF itself lists: { title, page }, page being counted from 1. */
+    async chapters() {
+      const list = await document_.getOutline().catch(() => null);
+      const found = await Promise.all((list || []).slice(0, 300).map(async ({ title, dest }) => {
+        try {
+          const to = typeof dest === "string" ? await document_.getDestination(dest) : dest;
+          const at = Number.isInteger(to[0]) ? to[0] : await document_.getPageIndex(to[0]);
+          return { title: title.replace(/\s+/g, " ").trim(), page: at + 1 };
+        } catch {
+          return null; // It leads nowhere.
+        }
+      }));
+      return found.filter((chapter) => chapter?.title);
     },
 
     async isBlank(number) {

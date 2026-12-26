@@ -1,7 +1,10 @@
 import { judgeLink } from "./entry.js";
 import * as helper from "./help.js";
 import * as library from "./library.js";
+import { SILENCE, createListening, deviceVoice, hushDevice, say, utter } from "./listen.js";
+import { PENS, RIBBONS, closeMenu, openMenu, swatches } from "./menu.js";
 import { addOwnBooks, describe, showLibrary } from "./shelves.js";
+import { chaptersOf, createStory } from "./story.js";
 import { add, compose, fileOf, pagesOf, readScans, readyBook, request, send, wanted } from "./shelf.js";
 
 const $ = (id) => document.getElementById(id);
@@ -117,6 +120,11 @@ async function openBook() {
   const thisVisit = ++visit;
   stop();
   finishTurn();
+  closeMenu();
+  if ($("more").open) $("more").close();
+  if (ears.isOpen()) ears.close();
+  setWhole(false);
+  setSleep("");
   paper?.close();
   book = null;
   document.title = "Rebound";
@@ -195,9 +203,12 @@ let sentences = []; // Every sentence in the book: { key, text, paragraph, sourc
 let blocks = []; // Every title and paragraph: { kind, source, note, unread, first, count }
 let current = -1; // Position in sentences.
 let place = 0; // The sentence that says where the reader is.
-let marks = new Set(); // Highlighted positions.
-let bookmarks = new Set(); // Keys of the first line of each bookmarked page, so a new text size does not move them.
-let notes = {}; // The reader's own words, by the key of the first line of the page.
+let marks = new Map(); // The colour of each highlighted position.
+let bookmarks = new Map(); // The ribbon on each bookmarked page, by the key of its first line, so a new text size does not move it.
+let notes = {}; // The reader's own words, by the key of their line.
+let savedWords = []; // { word, key, meaning, language }
+let outline = []; // The chapters a PDF lists.
+let chapters = []; // { title, position, page }
 let done = false;
 let opened = 0;
 let ended = null; // Was the last line on show? null until the first page arrives.
@@ -238,10 +249,24 @@ function setText(from) {
     return start;
   });
   for (const sentence of sentences) sentence.at += before[sentence.source];
+  chapters = chaptersOf(sentences, blocks, outline);
+}
+
+/** The chapter the reader is in, or undefined. */
+const chapterAt = (position) => chapters.findLast((chapter) => chapter.position <= position);
+
+/** Minutes left in this chapter at the usual pace, in words. */
+function chapterLeft() {
+  if (chapters.length < 2 || !chapterAt(place)) return "";
+  const next = chapters.find((chapter) => chapter.position > place);
+  const left = (next ? sentences[next.position].at : letters) - sentences[place].at;
+  const minutes = Math.max(1, Math.round(left / 1000));
+  return `${minutes} min left in this chapter`;
 }
 
 async function startReading(found, line) {
   const thisVisit = visit;
+  outline = [];
   setText(found);
   book = found;
   document.title = `${book.title} · Rebound`;
@@ -252,9 +277,15 @@ async function startReading(found, line) {
   if (found.ready && !$("original").hidden) $("original-button").click();
 
   const kept = recall(book.id) || {};
-  marks = new Set((kept.marks || []).map(positionOf).filter((position) => sentences[position]));
-  bookmarks = new Set(kept.bookmarks);
+  // Highlights and bookmarks saved before there were colours are yellow and red.
+  marks = new Map((kept.marks || []).map((key) => [positionOf(key), kept.colours?.[key] || "yellow"]).filter(([position]) => sentences[position]));
+  bookmarks = new Map((kept.bookmarks || []).map((key) => [key, kept.ribbons?.[key] || "red"]));
   notes = { ...kept.notes };
+  savedWords = [...(kept.words || [])];
+  moods.clear();
+  cameFrom = null;
+  $("go-back").hidden = true;
+  writing = "";
   done = Boolean(kept.done);
   opened = Date.now();
   ended = null;
@@ -269,7 +300,15 @@ async function startReading(found, line) {
   if (!paper) startPlain();
   scrollTo(0, 0);
   $("story").focus({ preventScroll: true });
-  announce("Your book is ready. Press Space to listen.");
+  announce(`Your book is ready. ${whereAmI()} Press Space to listen.`);
+  if (found.ready) return;
+  // The PDF's own list of chapters can come a moment later.
+  const list = await fileOf(found.id).then((file) => file?.chapters()).catch(() => []);
+  if (thisVisit !== visit || !list?.length) return;
+  outline = list;
+  chapters = chaptersOf(sentences, blocks, outline);
+  keepPlace();
+  if (tab === "find") showTab("find");
 }
 
 function notice(text) {
@@ -309,9 +348,10 @@ async function readAhead(forced) {
   if (trouble && listenOn) {
     stop();
     $("audio-message").textContent = trouble;
+    aloud(trouble);
   }
   await refill();
-  if (tab === "page") showTab("page");
+  if (tab === "story") showTab("story");
 }
 
 /** Newly read pages change the list of sentences, so find the reader's place and highlights again. */
@@ -320,10 +360,11 @@ async function refill() {
   const at = pageOnShow();
   const onlyNote = visible().length && !sentences.some((_, position) => onShow(position));
   const [placeKey, currentKey, chosenKey] = [place, current, chosen?.position].map(keyOf);
-  const markKeys = [...marks].map(keyOf);
+  const markKeys = [...marks].map(([position, colour]) => [keyOf(position), colour]);
   const closed = Boolean(paper?.closed());
   setText(book);
-  marks = new Set(markKeys.map(positionOf).filter((position) => position !== undefined));
+  marks = new Map(markKeys.map(([key, colour]) => [positionOf(key), colour]).filter(([position]) => position !== undefined));
+  moods.clear();
   current = positionOf(currentKey) ?? -1;
   if (chosen) chosen.position = positionOf(chosenKey) ?? 0;
   place = positionOf(placeKey) ?? 0;
@@ -346,7 +387,10 @@ async function openPaper(closed) {
     $("reader").classList.add("real");
     if (!paper) {
       const { createBook } = await import("./book.js");
-      paper = createBook($("paper"), { change: arrive, tap: tapWord, miss: missed, hand: letGo, lost: losePaper });
+      paper = createBook($("paper"), {
+        change: arrive, tap: tapWord, miss: missed, hand: letGo, lost: losePaper, zoom: (step) => zoomBy(step),
+        corner: (leaf, x, y) => ribbonMenu(leaf, { x, y }),
+      });
     }
     if (!paper) return;
     paper.sound(settings.sound);
@@ -367,7 +411,6 @@ async function fillPaper(closed) {
     ownPages = pages ? { of: book.id, ...pages } : null;
   }
   showView();
-  paper.highlights(marks);
   await paper.open({
     title: book.title, language: book.language, file: ownPages,
     blocks: blocks.map(({ kind, source, last, note, first, count }, index) => ({
@@ -376,6 +419,31 @@ async function fillPaper(closed) {
         : sentences.slice(first, first + count).map(({ text, source: from, pieces }, s) => ({ position: first + s, text, source: from, pieces })),
     })),
   }, textSize(), place, closed);
+  setZoom(ownPages ? zoom : 1);
+  showKeepsakes();
+}
+
+/** Put highlights, notes and ribbons on the paper. */
+function showKeepsakes() {
+  paper?.keepsakes({
+    marks,
+    notes: new Set(Object.keys(notes).map(positionOf).filter((position) => position !== undefined)),
+    pages: [...bookmarks].map(([key, colour]) => [sentences[positionOf(key)]?.leaf, colour]).filter(([leaf]) => leaf !== undefined),
+  });
+  for (const span of $("story").querySelectorAll(".sentence")) dress(span);
+}
+/** Show and say what the reader did to a line. */
+function dress(span) {
+  const position = Number(span.dataset.position);
+  const colour = marks.get(position);
+  span.classList.toggle("marked", Boolean(colour));
+  if (colour) span.dataset.pen = colour;
+  else delete span.dataset.pen;
+  const noted = Boolean(notes[sentences[position].key]);
+  span.classList.toggle("noted", noted);
+  const said = [colour && `Highlighted, ${PENS[colour].name.toLowerCase()}`, noted && "Has a note"].filter(Boolean).join(". ");
+  if (said) span.setAttribute("aria-description", said);
+  else span.removeAttribute("aria-description");
 }
 
 /** The controls that go with the pages on show. */
@@ -420,7 +488,7 @@ function fillStory(wantedBlocks, wanted) {
       if (!wanted(position)) continue;
       const span = sentences[position].span = make("span", "", "sentence");
       span.dataset.position = position;
-      span.classList.toggle("marked", marks.has(position));
+      dress(span);
       let start = 0;
       for (const { text, isWord } of helper.words(sentences[position].text, book.language)) {
         const piece = isWord ? make("span", text, "word") : text;
@@ -437,12 +505,13 @@ function fillStory(wantedBlocks, wanted) {
 
 function keepPlace() {
   const at = place ? sentences[place]?.at ?? 0 : 0;
+  const coloured = [...marks].map(([position, colour]) => [sentences[position].key, colour]);
   const kept = {
-    marks: [...marks].map((position) => sentences[position].key), place: sentences[place]?.key ?? 0,
-    bookmarks: [...bookmarks], notes, share: letters ? at / letters : 0, left: Math.round(letters - at), done,
+    marks: coloured.map(([key]) => key), colours: Object.fromEntries(coloured), place: sentences[place]?.key ?? 0,
+    bookmarks: [...bookmarks.keys()], ribbons: Object.fromEntries(bookmarks), notes, words: savedWords, share: letters ? at / letters : 0, left: Math.round(letters - at), done,
     opened,
   };
-  $("book-left").textContent = describe(kept);
+  $("book-left").textContent = [describe(kept), done ? "" : chapterLeft()].filter(Boolean).join(" · ");
   return remember(book.id, kept);
 }
 
@@ -518,8 +587,10 @@ function arrive() {
   showSteps();
   markCurrent();
   showOriginal();
-  if (tab !== "word") showTab(tab);
+  // A reader who is typing keeps their box.
+  if (tab !== "word" && !$("help").contains(document.activeElement)) showTab(tab);
   showSigns();
+  ears.update();
   // Reaching the last line finishes the book. Opening it there does not, and a book of one or two pages is never "reached".
   const last = sentences.length - 1;
   const atEnd = onShow(last) && !scanAfter(last);
@@ -581,12 +652,77 @@ function finishTurn() {
 function turnBy(direction) {
   if (!book || !canTurn(direction)) return;
   letGo();
-  if ($("page-notes").contains(document.activeElement)) document.activeElement.blur();
   if (paper) paper.turn(direction);
   else turnTo(leaf + direction * across());
-  const [first, second] = visible();
-  if (first === undefined) announce("The book is closed.");
-  else announce([second ? `Pages ${first + 1} and ${second + 1} of ${total()}` : `Page ${first + 1} of ${total()}`, signs()].filter(Boolean).join(". "));
+  announce(pagesInWords());
+  if (cameFrom && ++cameFrom.turns > 5) forgetOldPlace();
+}
+
+/** The pages on show, for a reader who cannot see them: their numbers, a new chapter, and pages without words. */
+function pagesInWords() {
+  const pages = visible();
+  if (!pages.length) return "The book is closed.";
+  const [first, second] = pages;
+  const starts = chapters.filter(({ position, page }) => pages.includes(sentences[position]?.leaf ?? page)).map(({ title }) => title);
+  const empty = ownPages ? pages.map((number) => {
+    const says = { picture: "is a picture", blank: "is blank", failed: "could not be read", scan: "is still being read" }[book.pages[number].state];
+    return says && `Page ${number + 1} ${says}`;
+  }) : [];
+  return [second !== undefined ? `Pages ${first + 1} and ${second + 1} of ${total()}` : `Page ${first + 1} of ${total()}`, ...starts, ...empty, signs()]
+    .filter(Boolean).join(". ");
+}
+
+/** Where the reader is, in full sentences. */
+function whereAmI() {
+  const [first] = visible();
+  if (first === undefined) return `${book.title}. The book is closed.`;
+  const leaf = onShow(place) ? sentences[place].leaf : first;
+  const chapter = chapterAt(anchor());
+  const { share, left, done: over } = library.recall(book.id) || {};
+  return [`${book.title}.`, `Page ${leaf + 1} of ${total()}.`, chapter && chapter.title !== book.title && `${chapter.title.replace(/[.:]+$/, "")}.`,
+    `${describe({ share, left, done: over }).replace(" · ", ", ")}.`, chapterLeft() && `${chapterLeft().replace("min ", "minutes ")}.`].filter(Boolean).join(" ");
+}
+
+/* --- Moving far, and coming back --- */
+
+let cameFrom = null; // { key, page, turns }: where the reader was before they jumped.
+
+function rememberOldPlace() {
+  cameFrom ??= { key: sentences[anchor()]?.key, page: visible()[0], turns: 0 };
+  $("go-back").hidden = cameFrom.page === undefined;
+  $("go-back").textContent = `Back to page ${cameFrom.page + 1}`;
+}
+function forgetOldPlace() {
+  const focused = document.activeElement === $("go-back");
+  cameFrom = null;
+  $("go-back").hidden = true;
+  if (focused) $("story").focus({ preventScroll: true });
+}
+$("go-back").addEventListener("click", () => {
+  const { key, page } = cameFrom;
+  cameFrom.page = undefined; // So that jump() does not offer the way back again.
+  jump(positionOf(key), page);
+  forgetOldPlace();
+  (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true });
+});
+
+/** Go to a line, or to a page without lines, and offer the way back. */
+function jump(position, page) {
+  rememberOldPlace();
+  const playing = isPlaying();
+  letGo();
+  openHelp(false);
+  const line = sentences[position];
+  if (line && (page === undefined || !ownPages || line.leaf === page)) {
+    if (playing) speak(position);
+    else select(position);
+  } else turnTo(page);
+  announce(pagesInWords());
+}
+function goToPage(number) {
+  if (!Number.isInteger(number) || number < 1 || number > total()) return false;
+  jump(sentences.findIndex((sentence) => sentence.leaf === number - 1), number - 1);
+  return true;
 }
 
 /** The reader's hand is on the page, so narration ends. */
@@ -627,7 +763,6 @@ function markCurrent() {
     if (position === current) step.setAttribute("aria-current", "true");
     else step.removeAttribute("aria-current");
   }
-  $("mark").textContent = marks.has(anchor()) ? "Remove highlight" : "Highlight line";
 }
 
 /** Choose a sentence. Listen will start here. */
@@ -669,7 +804,10 @@ $("steps").addEventListener("keydown", (event) => {
 /* --- Light and text size --- */
 
 const LIGHTS = ["morning", "shade", "lamp", "candle", "moon"];
-const settings = { light: "lamp", size: 0, sound: true, speed: 1, view: "pages", helpLanguage: "", ...recall("settings") };
+const settings = {
+  light: "lamp", size: 0, sound: true, speed: 1, view: "pages", helpLanguage: "", pen: "yellow", ribbon: "red",
+  voice: "story", moods: true, keys: true, knowsEyes: false, ...recall("settings"),
+};
 
 function setLight(light) {
   settings.light = LIGHTS.includes(light) ? light : "lamp";
@@ -688,17 +826,17 @@ setLight(settings.light);
 function setSound(on) {
   settings.sound = on;
   paper?.sound(on);
-  for (const button of document.querySelectorAll(".paper-sound")) button.textContent = on ? "Page sound on" : "Page sound off";
+  $("sound").checked = on;
   remember("settings", settings);
 }
-for (const button of document.querySelectorAll(".paper-sound")) button.addEventListener("click", () => setSound(!settings.sound));
+$("sound").addEventListener("change", () => setSound($("sound").checked));
 setSound(settings.sound);
 
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 function setSpeed(speed) {
   settings.speed = SPEEDS.includes(speed) ? speed : 1;
   // The voice keeps its pitch. A new clip starts at the default rate, so set both.
-  audio.defaultPlaybackRate = audio.playbackRate = settings.speed;
+  setPace();
   for (const button of document.querySelectorAll(".speed")) {
     button.textContent = `Speed ${settings.speed}×`;
   }
@@ -711,6 +849,12 @@ for (const button of document.querySelectorAll(".speed")) {
   });
 }
 
+function changeSpeed(step) {
+  const order = [...SPEEDS].sort((a, b) => a - b);
+  setSpeed(order[Math.max(0, Math.min(order.length - 1, order.indexOf(settings.speed) + step))]);
+  return `Speed ${settings.speed}`;
+}
+
 const textSize = () => settings.size || (narrow.matches ? 21 : 25);
 
 function setSize(size) {
@@ -719,8 +863,29 @@ function setSize(size) {
   layOut();
   announce(`Text size ${settings.size}`);
 }
-$("smaller").addEventListener("click", () => setSize(Math.max(20, textSize() - 2)));
-$("larger").addEventListener("click", () => setSize(textSize() + 2));
+// The book's own pages come closer instead: their letters have a size of their own.
+$("smaller").addEventListener("click", () => (ownPages ? zoomBy(-1) : setSize(Math.max(20, textSize() - 2))));
+$("larger").addEventListener("click", () => (ownPages ? zoomBy(1) : setSize(textSize() + 2)));
+const ZOOMS = [1, 1.35, 1.8, 2.4, 3.2];
+let zoom = 1;
+function setZoom(next) {
+  zoom = next;
+  paper?.zoom(zoom);
+  $("smaller").ariaLabel = ownPages ? "Further away" : "Smaller text";
+  $("larger").ariaLabel = ownPages ? "Closer" : "Larger text";
+  for (const [ids, at] of [[["smaller"], 0], [["larger"], ZOOMS.length - 1]]) {
+    for (const id of ids) $(id).setAttribute("aria-disabled", Boolean(ownPages) && zoom === ZOOMS[at]);
+  }
+}
+function zoomBy(step) {
+  const next = ZOOMS[ZOOMS.indexOf(zoom) + step];
+  if (!ownPages) return setSize(textSize() + step * 2);
+  if (!next) return;
+  setZoom(next);
+  announce(zoom === 1 ? "The whole book" : `${zoom} times closer. Drag the page to look around.`);
+}
+for (const button of document.querySelectorAll(".zoom-in")) button.addEventListener("click", () => zoomBy(1));
+for (const button of document.querySelectorAll(".zoom-out")) button.addEventListener("click", () => zoomBy(-1));
 $("phone-size").addEventListener("click", () => setSize(textSize() >= 33 ? 19 : textSize() + 2));
 
 const tile = (row, column, seed) => {
@@ -763,7 +928,6 @@ $("help-language").addEventListener("change", () => {
   if (tab === "word" && chosen) showMeaning();
 });
 
-const voices = ["en-IN", "hi-IN", "mr-IN"];
 const saying = new Audio(); // Words and answers, apart from the story.
 
 /** A button that reads a word or an answer aloud. The story stops first. */
@@ -777,7 +941,7 @@ function hearButton(name, text, language) {
     saying.src = SILENCE;
     saying.play().catch(() => {});
     try {
-      const clip = await library.clip(text, language, () => send("/api/speech", { text, language }).then((response) => response.blob()));
+      const clip = await clipFor(text, language);
       if (!button.isConnected) return;
       URL.revokeObjectURL(saying.src);
       saying.src = URL.createObjectURL(clip);
@@ -792,18 +956,18 @@ function hearButton(name, text, language) {
 }
 
 /** Show a card, then fill it with the answer. */
-async function answerIn(title, question, spoken, written) {
+async function answerIn(title, question, spoken, written, area = $("panel")) {
   const mine = ++asked;
   const card = make("div", "", "card");
   if (title) {
     const heading = make("h2", title);
     heading.lang = book.language;
     card.append(heading);
-    if (voices.includes(book.language)) card.append(hearButton(`“${title}”`, title, book.language));
+    card.append(hearButton(`“${title}”`, title, book.language));
   }
   const answer = make("p", "Looking…", "answer");
   card.append(answer);
-  $("panel").replaceChildren(card);
+  area.replaceChildren(card);
   try {
     const found = await question();
     if (mine !== asked) return;
@@ -821,13 +985,31 @@ async function answerIn(title, question, spoken, written) {
         card.append(line);
       };
       if (found.translation) more("In one word", found.translation, written);
-      if (!title && voices.includes(written) && text.length <= 600) card.append(hearButton("this answer", text, written));
+      if (!title && text.length <= 600) card.append(hearButton("this answer", text, written));
+      if (title) card.append(saveButton(title, sentences[chosen.position].key, text, written));
     }
   } catch (error) {
     if (mine !== asked) return;
     answer.textContent = error.message;
   }
   announce(`${spoken} ${answer.textContent}`);
+}
+
+/** Keep a word and its meaning with this book. */
+function saveButton(word, key, meaning, language) {
+  const button = make("button", "", "line-button");
+  const at = () => savedWords.findIndex((saved) => saved.word === word && saved.key === key);
+  const name = () => { button.textContent = at() < 0 ? "Save word" : "Saved. Remove"; };
+  name();
+  button.addEventListener("click", () => {
+    const saved = at();
+    if (saved < 0) savedWords.push({ word, key, meaning, language });
+    else savedWords.splice(saved, 1);
+    keepPlace();
+    name();
+    announce(saved < 0 ? "Word saved. You will find it under Notes." : "Word removed");
+  });
+  return button;
 }
 
 /** The paragraph around a sentence, cut down if it is too long to send. */
@@ -840,7 +1022,7 @@ function around({ paragraph, text }) {
 $("tools").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   const sentence = sentences[anchor()];
-  if (!button || !sentence) return;
+  if (!button?.dataset.ask || !sentence) return;
   const { ask, size } = button.dataset;
   const paragraph = around(sentence);
   const text = size === "line" ? sentence.text : paragraph;
@@ -864,47 +1046,38 @@ function showTab(name) {
   asked++;
   for (const button of document.querySelectorAll("[data-tab]")) button.setAttribute("aria-pressed", button.dataset.tab === name);
   $("tools").hidden = name !== "word";
-  $("help-in").hidden = name === "marks";
-  $("write").hidden = name === "page"; // Its boxes are already there.
-  showNotes();
+  $("help-in").hidden = name === "marks" || name === "find";
+  $("note-box").hidden = name !== "marks" || !writing;
   $("help-language").value = languages().helpLanguage;
   if (name === "word") {
     if (chosen) return showMeaning();
-    $("panel").replaceChildren(make("p", "Tap a word in the book to see what it means here."));
-  } else if (name === "page") {
-    const button = make("button", visible().length === 1 ? "Summarise this page" : "Summarise these pages", "line-button");
-    button.addEventListener("click", () => {
-      const text = sentences.filter((_, position) => onShow(position)).map((sentence) => sentence.text).join(" ");
-      if (!text) return $("panel").replaceChildren(make("p", "There is no text here to summarise."));
-      answerIn("", () => helper.help({ action: "summarise", text, paragraph: text, ...languages() }), "In short:", languages().helpLanguage);
-    });
-    // A picture may have words worth reading, but reading it costs money, so the reader decides.
-    const pictures = ownPages ? visible().filter((number) => ["picture", "failed"].includes(book.pages[number].state)) : [];
-    $("panel").replaceChildren(button, ...pictures.map((number) => {
-      const read = make("button", `Read the words on page ${number + 1}`, "line-button");
-      read.addEventListener("click", () => readPicture(number));
-      return read;
-    }));
-  } else {
-    const list = kept().map(({ kind, position, note }) => {
-      const { text, leaf: at } = sentences[position];
-      const item = make("button", "", "card");
-      item.append(make("span", `${kind} · Page ${at + 1}`, "note"));
-      const quote = make("span", text, "quote");
-      quote.lang = book.language;
-      item.append(quote);
-      if (note) item.append(make("span", note, "written"));
-      item.addEventListener("click", () => {
-        openHelp(false);
-        select(position);
-        sentences[position].span?.focus({ preventScroll: true });
-      });
-      return item;
-    });
-    $("panel").replaceChildren(...(list.length ? list : [make("p", "Your notes, bookmarks and highlights in this book will wait for you here.")]));
-  }
+    $("panel").replaceChildren(make("p", "Tap a word in the book to see what it means, highlight its line or write a note."));
+  } else if (name === "story") $("panel").replaceChildren(...story.storyTab(summarisePages));
+  else if (name === "find") $("panel").replaceChildren(...story.findTab());
+  else showKept();
 }
+
+/** The words of the pages on show. */
+const textOnShow = () => sentences.filter((_, position) => onShow(position)).map((sentence) => sentence.text).join(" ").slice(0, 4900);
+
+function summarisePages(area) {
+  const text = textOnShow();
+  if (!text) return area.replaceChildren(make("p", "There is no text here to summarise."));
+  answerIn("", () => helper.help({ action: "summarise", text, paragraph: text, ...languages() }), "In short:", languages().helpLanguage, area);
+}
+
+/** A picture may have words worth reading, but reading it costs money, so the reader decides. */
+const readButtons = () => (ownPages ? visible().filter((number) => ["picture", "failed"].includes(book.pages[number].state)) : []).map((number) => {
+  const read = make("button", `Read the words on page ${number + 1}`, "line-button");
+  read.addEventListener("click", () => readPicture(number));
+  return read;
+});
 for (const button of document.querySelectorAll("[data-tab]")) button.addEventListener("click", () => showTab(button.dataset.tab));
+
+$("panel").addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !narrowHelp.matches) (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true });
+});
+const narrowHelp = matchMedia("(max-width: 1000px)");
 
 function showMeaning() {
   const { word, position } = chosen;
@@ -921,21 +1094,64 @@ function chooseWord(span) {
 }
 
 /** A tap on the paper: offset is the letter of the sentence that was touched. */
-function tapWord(position, offset) {
+function tapWord(position, offset, x, y) {
   select(position);
   const words = [...sentences[position].span.querySelectorAll(".word")];
   // Punctuation belongs to the word before it.
   const word = words.findLast((other) => Number(other.dataset.start) <= offset) || words[0];
   chooseWord(word);
-  if (word) explain(word.textContent, position);
+  lineMenu(position, word?.textContent, { x, y });
 }
 
-/** A tap that touched no word. On a scan, say what to do instead. */
+/** What the reader can do with a word and its line. */
+function lineMenu(position, word, at) {
+  const { key } = sentences[position];
+  const button = (name, run) => {
+    const one = make("button", name);
+    one.addEventListener("click", () => {
+      closeMenu(true);
+      run();
+    });
+    return one;
+  };
+  const note = notes[key];
+  const row = make("div", "", "row-of");
+  row.append(...[word && button("Meaning", () => explain(word, position)), button("Listen", () => speak(position)),
+    button(note ? "Edit note" : "Note", () => writeNote(key))].filter(Boolean));
+  openMenu(word ? `“${word}” and its line` : "This line", [
+    note && make("p", note.length > 90 ? `${note.slice(0, 90)}…` : note, "written"), row,
+    swatches("Highlight the line", PENS, marks.get(position), (colour) => {
+      highlight(position, colour);
+      closeMenu(true);
+    }),
+  ], at);
+}
+
+/** Highlight a line, or take the highlight away when it already has this colour. */
+function highlight(position, colour) {
+  if (!sentences[position]) return "There is no line here to highlight.";
+  if (marks.get(position) === colour) marks.delete(position);
+  else {
+    marks.set(position, colour);
+    settings.pen = colour;
+    remember("settings", settings);
+  }
+  showKeepsakes();
+  keepPlace();
+  if (tab === "marks") showTab("marks");
+  const said = marks.has(position) ? `Highlighted in ${PENS[colour].name.toLowerCase()}: ${PENS[colour].means}` : "Highlight removed";
+  announce(said);
+  return said;
+}
+
+/** A tap that touched no word. */
 function missed() {
+  if (closeMenu()) return;
+  if (whole) return wakeControls();
   if (!ownPages || !visible().length || paper.tappable()) return;
   const known = sentences.some((_, position) => onShow(position));
-  const message = known ? "This page is a scan, so its words cannot be tapped here. Press “Large text” to tap them. Listen works here too."
-    : "This page is a picture. If it has words on it, choose “This page” to have them read.";
+  const message = known ? "The words on this scan could not be found, so they cannot be tapped here. Press “Large text” to tap them. Listen works here too."
+    : "This page is a picture. If it has words on it, choose “Story” to have them read.";
   chosen = null;
   openHelp(true);
   showTab("word");
@@ -950,16 +1166,19 @@ function explain(word, position) {
   showTab("word");
 }
 
-$("mark").addEventListener("click", () => {
+/** The middle of a line or button on the screen, for a menu to open beside. */
+function beside(element) {
+  // Next to the real book, the lines themselves are out of sight.
+  const box = (paper && $("story").contains(element) ? $("stage") : element).getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + Math.min(box.height / 2, 60) };
+}
+$("mark").addEventListener("click", ({ currentTarget }) => {
   const position = anchor();
   if (!sentences[position]) return;
-  if (!marks.delete(position)) marks.add(position);
-  sentences[position].span?.classList.toggle("marked", marks.has(position));
-  paper?.highlights(marks);
-  announce(marks.has(position) ? "Highlighted" : "Highlight removed");
-  markCurrent();
-  keepPlace();
-  showTab("marks");
+  openMenu("Highlight the line", [swatches("Colour", PENS, marks.get(position), (colour) => {
+    highlight(position, colour);
+    closeMenu(true);
+  })], { ...beside(currentTarget), focus: true });
 });
 
 $("story").addEventListener("click", (event) => {
@@ -967,9 +1186,11 @@ $("story").addEventListener("click", (event) => {
   // Leave the click alone when the reader is selecting text.
   if (!span || !getSelection().isCollapsed) return;
   const word = event.target.closest(".word");
+  const position = Number(span.dataset.position);
+  select(position);
   chooseWord(word);
-  if (word) explain(word.textContent, Number(span.dataset.position));
-  else select(Number(span.dataset.position));
+  // A screen reader clicks without a real pointer, and then the keyboard goes into the menu.
+  lineMenu(position, word?.textContent, event.detail && !paper ? { x: event.clientX, y: event.clientY } : { ...beside(span), focus: true });
 });
 // A phrase selected inside one sentence.
 $("story").addEventListener("mouseup", () => {
@@ -978,21 +1199,98 @@ $("story").addEventListener("mouseup", () => {
   const span = selection.anchorNode?.parentElement?.closest(".sentence");
   if (!phrase || phrase.length > 100 || !span?.contains(selection.focusNode)) return;
   chooseWord(null);
-  explain(phrase, Number(span.dataset.position));
+  const box = selection.getRangeAt(0).getBoundingClientRect();
+  lineMenu(Number(span.dataset.position), phrase, { x: box.left + box.width / 2, y: box.top });
 });
 
 /* --- Notes and bookmarks --- */
 
+const pageOf = (position) => sentences[position]?.leaf ?? 0;
+let shownKind = ""; // Which kind the Notes tab shows. Empty shows them all.
+
 /** Everything the reader kept in this book, in reading order. */
 function kept() {
   return [
-    ...Object.entries(notes).map(([key, note]) => ({ kind: "Note", position: positionOf(key), note })),
-    ...[...bookmarks].map((key) => ({ kind: "Bookmark", position: positionOf(key) })),
-    ...[...marks].map((position) => ({ kind: "Highlight", position })),
+    ...Object.entries(notes).map(([key, note]) => ({ kind: "note", name: "Note", position: positionOf(key), text: note, remove: () => delete notes[key] })),
+    ...[...bookmarks].map(([key, colour]) => ({
+      kind: "bookmark", name: `${RIBBONS[colour]} bookmark`, colour, position: positionOf(key), remove: () => bookmarks.delete(key),
+    })),
+    ...[...marks].map(([position, colour]) => ({
+      kind: colour, name: `${PENS[colour].name} ${PENS[colour].sign} ${PENS[colour].means}`, colour, position, remove: () => marks.delete(position),
+    })),
+    ...savedWords.map((saved) => ({
+      kind: "word", name: "Word", position: positionOf(saved.key), word: saved.word, text: saved.meaning, language: saved.language,
+      remove: () => savedWords.splice(savedWords.indexOf(saved), 1),
+    })),
   ].filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
 }
 
-const bookmarksHere = () => [...bookmarks].filter((key) => startsHere(positionOf(key)));
+/** The Notes tab: one list of everything, which can show one kind at a time. */
+function showKept() {
+  const all = kept();
+  const kinds = [["", "Everything"], ["note", "Notes"], ["bookmark", "Bookmarks"], ["word", "Words"],
+    ...Object.entries(PENS).map(([id, { name, means }]) => [id, `${name}: ${means}`])];
+  const has = (id) => all.filter(({ kind }) => !id || kind === id).length;
+  if (shownKind && !has(shownKind)) shownKind = "";
+  const label = make("label", "Show", "choice");
+  const choose = make("select");
+  choose.id = "kind";
+  choose.append(...kinds.filter(([id]) => !id || has(id)).map(([id, name]) => {
+    const option = make("option", `${name} (${has(id)})`);
+    option.value = id;
+    option.selected = id === shownKind;
+    return option;
+  }));
+  choose.addEventListener("change", () => {
+    shownKind = choose.value;
+    showKept();
+    $("kind").focus();
+  });
+  label.append(choose);
+  const list = all.filter(({ kind }) => !shownKind || kind === shownKind).map(({ kind, name, colour, position, text, word, language, remove }) => {
+    const item = make("div", "", "card kept");
+    item.dataset.kind = kind === "bookmark" ? "ribbon" : kind;
+    if (colour) item.dataset.colour = colour;
+    const link = make("button");
+    link.append(make("span", `${name} · Page ${pageOf(position) + 1}`, "note"));
+    const quote = make("span", word || sentences[position].text, "quote");
+    quote.lang = book.language;
+    link.append(quote);
+    if (text) {
+      const own = make("span", text, "written");
+      if (language) own.lang = language;
+      link.append(own);
+    }
+    link.addEventListener("click", () => {
+      jump(position);
+      sentences[position].span?.focus({ preventScroll: true });
+    });
+    const row = make("div", "", "row-of");
+    if (kind === "note") {
+      const edit = make("button", "Edit", "line-button");
+      edit.addEventListener("click", () => writeNote(sentences[position].key));
+      row.append(edit);
+    }
+    const away = make("button", "Remove", "line-button");
+    away.ariaLabel = `Remove: ${name}, page ${pageOf(position) + 1}`;
+    away.addEventListener("click", () => {
+      remove();
+      showKeepsakes();
+      showSigns();
+      keepPlace();
+      showKept();
+      announce("Removed");
+      ($("kind") || $("help")).focus();
+    });
+    row.append(away);
+    item.append(link, row);
+    return item;
+  });
+  $("panel").replaceChildren(...(all.length ? [label, ...list]
+    : [make("p", "Your notes, highlights, bookmarks and saved words will wait for you here. Tap a line in the book to begin.")]));
+}
+
+const bookmarksHere = () => [...bookmarks.keys()].filter((key) => startsHere(positionOf(key)));
 
 /** What is on the pages in front of the reader, in words. */
 function signs() {
@@ -1001,77 +1299,111 @@ function signs() {
 }
 
 function showSigns() {
-  $("page-signs").textContent = signs();
-  $("page-signs").hidden = !signs();
-  $("bookmark").textContent = bookmarksHere().length ? "Remove bookmark" : "Bookmark page";
+  const [here] = bookmarksHere();
+  $("bookmark").setAttribute("aria-pressed", Boolean(here));
+  $("bookmark").querySelector("span").textContent = here ? "Bookmarked" : "Bookmark";
+  if (here) $("bookmark").dataset.colour = bookmarks.get(here);
+  else delete $("bookmark").dataset.colour;
 }
 
-/** The first line that starts on a page, which its notes and bookmark hold on to. */
-const topOf = (number) => sentences.find((sentence) => sentence.leaf === number)?.key;
+/* Notes: one box, for one line at a time. */
 
-/** A box for each page on show, on the "This page" tab. */
-function showNotes() {
-  const area = $("page-notes");
-  area.hidden = tab !== "page";
-  if (area.hidden) return;
-  // Never take away the box the reader is writing in.
-  const writing = area.contains(document.activeElement) ? document.activeElement.dataset.key : "";
-  if (writing && startsHere(positionOf(writing))) return;
-  area.replaceChildren(...visible().flatMap((number) => {
-    // A new text size can bring two notes on to one page.
-    const keys = Object.keys(notes).filter((key) => sentences[positionOf(key)]?.leaf === number);
-    if (!keys.length && topOf(number)) keys.push(topOf(number));
-    return keys.map((key) => {
-      const label = make("label", `Your note on page ${number + 1}`);
-      const box = make("textarea");
-      box.dataset.key = key;
-      box.rows = 3;
-      box.maxLength = 5000;
-      box.value = notes[key] || "";
-      label.append(box);
-      return label;
-    });
-  }));
-  if (!area.children.length) area.append(make("p", visible().length ? "There is no text on this page to hold a note." : "Open the book to write a note."));
+let writing = ""; // The key of the line the open note is about.
+
+function writeNote(key) {
+  if (!key) return announce(visible().length ? "There is no text on this page to hold a note." : "Open the book to write a note.");
+  writing = key;
+  if (isPlaying()) toggle(); // The voice would turn the page away from under the note.
+  openHelp(true);
+  showTab("marks");
+  $("note-line").textContent = sentences[positionOf(key)].text;
+  $("note-line").lang = book.language;
+  $("note-text").value = notes[key] || "";
+  $("help").scrollTop = 0;
+  $("note-text").focus();
 }
-$("page-notes").addEventListener("input", ({ target }) => {
-  if (target.value.trim()) notes[target.dataset.key] = target.value;
-  else delete notes[target.dataset.key];
+$("note-text").addEventListener("input", ({ target }) => {
+  if (target.value.trim()) notes[writing] = target.value;
+  else delete notes[writing];
   if (!keepPlace()) notice("This browser would not save your note. It will be gone when you close this page.");
+});
+$("note-text").addEventListener("change", () => {
+  showKeepsakes();
   showSigns();
 });
-// The voice would turn the page away from under the note.
-$("page-notes").addEventListener("focusin", () => {
-  if (state === "playing" || state === "loading") toggle();
+$("note-text").addEventListener("focusin", () => {
+  if (isPlaying()) toggle();
 });
+function closeNote() {
+  const position = positionOf(writing);
+  writing = "";
+  showKeepsakes();
+  showSigns();
+  showTab("marks");
+  announce(notes[sentences[position]?.key] ? "Note saved" : "No note written");
+  openHelp(false);
+  (sentences[position]?.span?.isConnected ? sentences[position].span : $("story")).focus({ preventScroll: true });
+}
+$("note-done").addEventListener("click", closeNote);
+$("write").addEventListener("click", () => writeNote(sentences[anchor()]?.key));
 
-$("write").addEventListener("click", () => {
-  openHelp(true);
-  showTab("page");
-  // The page with the reader's line, not always the left one.
-  const boxes = [...$("page-notes").querySelectorAll("textarea")];
-  const box = boxes.find(({ dataset }) => sentences[positionOf(dataset.key)].leaf === sentences[anchor()]?.leaf) || boxes[0];
-  if (box) box.focus();
-  else announce($("page-notes").textContent);
-});
+/* Bookmarks: a ribbon over the top of the page. */
 
-$("bookmark").addEventListener("click", () => {
-  const here = bookmarksHere();
-  const key = here.length ? "" : visible().map(topOf).find(Boolean);
-  if (!here.length && !key) return announce(visible().length ? "There is no text on this page to hold a bookmark." : "Open the book first.");
-  for (const old of here) bookmarks.delete(old);
-  if (key) bookmarks.add(key);
-  announce(key ? "Page bookmarked" : "Bookmark removed");
+/** The first line that starts on a page, which its bookmark holds on to. */
+const topOf = (number) => sentences.find((sentence) => sentence.leaf === number)?.key;
+
+function setRibbon(leaf, colour) {
+  const here = [...bookmarks.keys()].filter((key) => sentences[positionOf(key)]?.leaf === leaf);
+  for (const key of here) bookmarks.delete(key);
+  if (colour) {
+    bookmarks.set(here[0] || topOf(leaf), colour);
+    settings.ribbon = colour;
+    remember("settings", settings);
+  }
+  showKeepsakes();
   showSigns();
   keepPlace();
   if (tab === "marks") showTab("marks");
-});
+  const said = colour ? `Page ${leaf + 1} bookmarked with a ${RIBBONS[colour].toLowerCase()} ribbon` : "Bookmark removed";
+  announce(said);
+  return said;
+}
 
-$("page-signs").addEventListener("click", () => {
-  openHelp(true);
-  showTab("page");
-  $("help").focus();
+/** Put a ribbon on a page at once, then offer its colours. On a page that has one, offer to change or remove it. */
+function ribbonMenu(leaf, at) {
+  if (!topOf(leaf)) return announce("There is no text on this page to hold a bookmark.");
+  const known = [...bookmarks].find(([key]) => sentences[positionOf(key)]?.leaf === leaf)?.[1];
+  if (!known) setRibbon(leaf, settings.ribbon);
+  const remove = make("button", "Remove bookmark");
+  remove.addEventListener("click", () => {
+    setRibbon(leaf, "");
+    closeMenu(true);
+  });
+  const choices = Object.fromEntries(Object.entries(RIBBONS).map(([id, name]) => [id, { name }]));
+  const colours = swatches("Colour of the ribbon", choices, known || settings.ribbon, (colour) => {
+    setRibbon(leaf, colour);
+    closeMenu(true);
+  });
+  colours.classList.add("ribbons");
+  openMenu(`Bookmark on page ${leaf + 1}`, [colours, remove], at);
+}
+/** The page a bookmark goes on: the one that has it, or the one with the reader's line. */
+function bookmarkLeaf() {
+  const [here] = bookmarksHere();
+  if (here) return sentences[positionOf(here)].leaf;
+  const own = sentences[anchor()]?.leaf;
+  return visible().includes(own) && topOf(own) ? own : visible().find(topOf);
+}
+$("bookmark").addEventListener("click", (event) => {
+  const leaf = bookmarkLeaf();
+  if (leaf === undefined) return announce(visible().length ? "There is no text on this page to hold a bookmark." : "Open the book first.");
+  ribbonMenu(leaf, { ...beside(event.currentTarget), focus: !event.detail });
 });
+function toggleBookmark() {
+  const leaf = bookmarkLeaf();
+  if (leaf === undefined) return "Open the book first.";
+  return setRibbon(leaf, bookmarksHere().length ? "" : settings.ribbon);
+}
 
 /* --- The original --- */
 
@@ -1141,24 +1473,27 @@ $("original-button").addEventListener("click", () => {
 
 /* --- Narration --- */
 
-setSpeed(settings.speed);
 let state = "idle"; // idle | loading | playing | paused
 let loaded = -1; // The sentence whose clip is in the audio element.
 let clipUrl = "";
 let listenOn = ""; // Narration is waiting for the pages after the sentence with this key.
-// Phones allow sound only from a tap, and a clip can arrive long after it. Playing silence in the tap itself opens the way.
-const SILENCE = `data:audio/wav;base64,${btoa(`RIFF\x44\x03\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0${"\x80".repeat(800)}`)}`;
 let allowed = false;
+const isPlaying = () => state === "playing" || state === "loading";
 
 function setState(next) {
   state = next;
-  paper?.reading(next === "playing" || next === "loading");
+  paper?.reading(isPlaying());
+  ears.update();
+  stayAwake(isPlaying());
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = { idle: "none", paused: "paused" }[next] || "playing";
   $("play").textContent = { idle: "Listen", loading: "Loading…", playing: "Pause", paused: "Continue" }[next];
 }
 
 function stop() {
   listenOn = "";
   loaded = -1;
+  if (byDevice) hushDevice();
+  byDevice = false;
   audio.pause();
   audio.removeAttribute("src");
   if (clipUrl) URL.revokeObjectURL(clipUrl);
@@ -1167,12 +1502,100 @@ function stop() {
   setState("idle");
 }
 
+/* The storyteller slows for sad parts and hurries through tense ones. Prism names the mood of ten paragraphs at a time. */
+const moods = new Map(); // By block. "" while it is being asked for.
+const PACE = { calm: 0.96, tense: 1.06, joyful: 1.03, sad: 0.92, neutral: 1 };
+const REST = { calm: 260, tense: 40, joyful: 90, sad: 420, neutral: 120 }; // Quiet after a sentence, in milliseconds.
+const moodAt = (position) => (settings.moods && moods.get(sentences[position]?.block)) || "neutral";
+
+function setPace() {
+  // The voice keeps its pitch. A new clip starts at the default rate, so set both.
+  audio.defaultPlaybackRate = audio.playbackRate = settings.speed * PACE[moodAt(current)];
+}
+
+const SAMPLE_MOODS = ["neutral", "calm", "tense", "calm", "joyful"]; // The sample book costs nothing, and nor does the device's voice.
+async function feel(position) {
+  const from = sentences[position]?.block;
+  if (book.id === "sample") return SAMPLE_MOODS.forEach((mood, index) => moods.set(index, mood));
+  if (settings.voice === "device" || instead) return;
+  if (!settings.moods || moods.has(from + 2) || !blocks[from]) return;
+  const next = blocks.map((_, index) => index).slice(from).filter((index) => !moods.has(index) && blocks[index].count).slice(0, 10);
+  if (!next.length || (moods.has(from) && next[0] > from + 2)) return;
+  for (const index of next) moods.set(index, "");
+  const mine = blocks;
+  try {
+    const { moods: found } = await helper.moods(next.map((index) => sentences[blocks[index].first].paragraph.slice(0, 1400)));
+    if (mine !== blocks) return;
+    next.forEach((index, at) => moods.set(index, found[at]));
+    setPace();
+  } catch { /* Without moods the story is still read, at one pace. */ }
+}
+
+setSpeed(settings.speed);
+
+/* Keep the screen on, and answer the buttons on headphones and lock screens. */
+let awake = null;
+async function stayAwake(on) {
+  if (!on) {
+    awake?.release().catch(() => {});
+    awake = null;
+  } else if (!awake && navigator.wakeLock) {
+    awake = {}; // Asked for.
+    awake = await navigator.wakeLock.request("screen").catch(() => null);
+    if (!isPlaying()) stayAwake(false);
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  awake = null; // The browser lets go of it when the tab is hidden.
+  if (!document.hidden && isPlaying()) stayAwake(true);
+});
+function tellDevice() {
+  if (!navigator.mediaSession || !window.MediaMetadata) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: chapterAt(current)?.title || book.title, artist: book.title, album: "Rebound" });
+}
+for (const [name, run] of Object.entries({
+  play: () => !isPlaying() && toggle(), pause: () => isPlaying() && toggle(),
+  previoustrack: () => goTo(current - 1), nexttrack: () => goTo(current + 1),
+})) {
+  try { navigator.mediaSession?.setActionHandler(name, () => book && run()); } catch { /* This browser does not know the button. */ }
+}
+
+/* Sleep timer */
+let sleep = { until: "", at: 0, chapter: null };
+function setSleep(until) {
+  sleep = { until, at: Date.now() + Number(until) * 60_000, chapter: until === "chapter" ? chapterAt(place) : null };
+  $("sleep").value = until;
+}
+$("sleep").addEventListener("change", () => setSleep($("sleep").value));
+const timeToSleep = (next) => (sleep.until === "chapter" ? chapterAt(next) !== sleep.chapter : sleep.until && Date.now() >= sleep.at);
+
+/* The device's own voice: free, and it needs no connection. */
+let byDevice = false; // Is it reading now?
+let instead = false; // Is it standing in for the storyteller, who has reached a limit?
+function useDevice() {
+  if (settings.voice !== "device" && !instead) return false;
+  if (deviceVoice(book.language)) return true;
+  notice("This device has no voice for this language, so the storyteller is reading.");
+  return false;
+}
+async function speakByDevice(position) {
+  const { text, key } = sentences[position];
+  byDevice = true;
+  loaded = position;
+  audio.pause();
+  setState("playing");
+  const said = await utter(text, book.language, {
+    rate: settings.speed * PACE[moodAt(position)],
+    onword: (at) => followVoice(at / text.length),
+  });
+  if (byDevice && said && sentences[current]?.key === key && state === "playing") advance();
+}
+
 /** One sentence's narration, from this browser if it was heard before. */
 function clipOf(position) {
   const { text } = sentences[position];
   if (book.id === "sample") return request(`sample/${position}.mp3`).then((response) => response.blob());
-  const { language } = book;
-  return library.clip(text, language, () => send("/api/speech", { text, language }).then((response) => response.blob()));
+  return clipFor(text, book.language);
 }
 
 /** The first unread scan between this sentence and the next one, if there is one. */
@@ -1192,6 +1615,7 @@ function listenAfterScan(position) {
   loaded = -1;
   setState("loading");
   $("audio-message").textContent = "Reading the next page…";
+  aloud("Reading the next page.");
   if (!scanning) readAhead(wanted(book, scan.source, scan.source));
 }
 
@@ -1202,6 +1626,7 @@ function finish() {
   current = -1;
   markCurrent();
   announce("The end.");
+  aloud("The end.");
 }
 
 async function speak(position) {
@@ -1216,6 +1641,12 @@ async function speak(position) {
   if (!paper) sentence.span.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
 
   loaded = -1;
+  if (byDevice) hushDevice();
+  byDevice = false;
+  tellDevice();
+  feel(position);
+  setPace();
+  if (useDevice()) return speakByDevice(position);
   setState("loading");
   if (!allowed) {
     allowed = true;
@@ -1230,7 +1661,14 @@ async function speak(position) {
     clip = await clipOf(position);
   } catch (error) {
     if (sentences[current]?.key === key && loaded < 0 && state !== "idle") {
+      if ((error.status === 429 || !navigator.onLine) && deviceVoice(book.language)) {
+        instead = true;
+        notice(`${error.message} Your device’s own voice is reading now.`);
+        announce("Your device’s own voice is reading now.");
+        return speak(current);
+      }
       setState("idle");
+      aloud(error.message);
       $("audio-message").textContent = error.message;
       announce(error.message);
     }
@@ -1261,23 +1699,44 @@ audio.addEventListener("playing", () => {
 audio.addEventListener("waiting", () => { if (state === "playing" && loaded >= 0) setState("loading"); });
 // A sentence can run on to the next page. Turn when the voice gets there.
 audio.addEventListener("timeupdate", () => {
-  const parts = paper?.where(current)?.parts;
-  if (loaded < 0 || !parts?.length || state !== "playing" || !audio.duration) return;
-  const part = parts.findLast(({ share }) => audio.currentTime / audio.duration >= share);
-  if (part && part.leaf > Math.max(...visible())) turnTo(part.leaf);
+  if (loaded >= 0 && !byDevice && audio.duration) followVoice(audio.currentTime / audio.duration);
 });
-audio.addEventListener("ended", async () => {
-  if (loaded < 0) return;
+/** share: how much of the sentence has been said, from 0 to 1. */
+function followVoice(share) {
+  const parts = paper?.where(current)?.parts;
+  if (!parts?.length || state !== "playing") return;
+  const part = parts.findLast((each) => share >= each.share);
+  if (part && part.leaf > Math.max(...visible())) turnTo(part.leaf);
+}
+audio.addEventListener("ended", () => {
+  if (loaded >= 0 && !byDevice) advance();
+});
+
+/** A sentence has been read. Go on with the next one. */
+async function advance() {
   const next = current + 1;
+  const same = () => current === next - 1 && state === "playing";
+  if (sleep.until && timeToSleep(next)) {
+    setSleep("");
+    if (sentences[next]) place = next;
+    letGo();
+    keepPlace();
+    announce("The sleep timer stopped the story. Your place is kept.");
+    return;
+  }
   if (scanAfter(current)) return listenAfterScan(current);
   if (paper && sentences[next] && !onShow(next)) {
     // Let the page land before the voice goes on.
     await turnTo(sentences[next].leaf);
-    if (current !== next - 1 || state !== "playing") return;
+    if (!same()) return;
   }
-  if (sentences[next]) speak(next);
-  else finish();
-});
+  if (!sentences[next]) return finish();
+  // A storyteller takes a breath, and a longer one between paragraphs and after a title.
+  const { block } = sentences[current];
+  const breath = REST[moodAt(current)] + (sentences[next].block === block ? 0 : blocks[block].kind === "title" ? 450 : 260);
+  await new Promise((done) => setTimeout(done, breath / settings.speed));
+  if (same()) speak(next);
+}
 audio.addEventListener("error", () => {
   if (!audio.getAttribute("src") || loaded < 0) return; // Cleared by stop(), or only the silence.
   setState("idle");
@@ -1286,10 +1745,12 @@ audio.addEventListener("error", () => {
 
 function toggle() {
   if (listenOn) return stop();
-  if (state === "playing" || state === "loading") {
+  if (isPlaying()) {
+    if (byDevice) hushDevice();
     audio.pause();
     setState("paused");
   } else if (state === "paused") {
+    if (byDevice) return speak(current);
     if (loaded !== current) return speak(current);
     setState("loading");
     play();
@@ -1301,21 +1762,230 @@ $("play").addEventListener("click", toggle);
 
 /** Move to a sentence. While the story is being read, the voice moves too. */
 function goTo(position) {
-  if (state === "playing" || state === "loading") speak(position);
+  if (isPlaying()) speak(position);
   else select(position);
 }
 
+/* --- Speaking to the book, and eyes-free mode --- */
+
+/** Any text as sound, paid for once. */
+const clipFor = (text, language) => library.clip(text, language, () => send("/api/speech", { text, language }).then((response) => response.blob()));
+
+/** In eyes-free mode nothing may happen in silence. */
+function aloud(text) {
+  if (ears.isOpen()) say(text, "en-IN", { clip: clipFor });
+}
+
+const story = createStory({
+  book: () => book, sentences: () => sentences, chapters: () => chapters, languages, jump, goToPage, announce, pageOf, hearButton,
+  // Everything on the open pages can be seen, so it counts as read. A listener has only got as far as the voice.
+  last: () => (ears.isOpen() || !visible().length ? (visible().length ? anchor() : -1) : sentences.findLastIndex((_, position) => onShow(position))),
+  place: () => place, pages: total, visible: () => visible().length, pictures: readButtons,
+  startTalking: () => ears.startTalking(), stopTalking: () => ears.stopTalking(),
+});
+
+const inWords = async (question, language) => {
+  const found = await question;
+  return found ? { text: found, language } : { text: "I can’t tell from this page.", language: "en-IN" };
+};
+const line = () => sentences[anchor()];
+
+const ears = createListening({
+  playing: isPlaying, pause: () => { if (isPlaying()) toggle(); },
+  play: () => speak(current >= 0 ? current : anchor()),
+  sentence: (step) => (sentences[anchor() + step] ? speak(anchor() + step) : false),
+  paragraph(step) {
+    const { first, count } = blocks[line().block];
+    const before = blocks.slice(0, line().block).findLast((block) => block.count);
+    // Going back from inside a paragraph goes to its start.
+    const to = step > 0 ? first + count : anchor() > first ? first : before?.first ?? -1;
+    return sentences[to] ? speak(to) : false;
+  },
+  page(step) {
+    const playing = isPlaying();
+    if (!canTurn(step)) return false;
+    turnBy(step);
+    if (playing && sentences.some((_, position) => onShow(position))) return speak(anchor());
+    aloud(pagesInWords());
+  },
+  chapter(step) {
+    const next = step > 0 ? chapters.find(({ position }) => position > anchor()) : null;
+    return next ? speak(next.position) : false;
+  },
+  goToPage, pages: total, where: whereAmI, clip: clipFor,
+  explain: () => inWords(helper.help({ action: "explain", text: line().text, paragraph: around(line()), ...languages() }).then(({ answer }) => answer), languages().helpLanguage),
+  summarise: () => {
+    const text = textOnShow();
+    if (!text) return inWords("");
+    return inWords(helper.help({ action: "summarise", text, paragraph: text, ...languages() }).then(({ answer }) => answer), languages().helpLanguage);
+  },
+  recap: () => inWords(story.recap().then((points) => points.join(" ")), languages().helpLanguage),
+  async ask(question, language) {
+    if (!ears.isOpen()) {
+      openHelp(true);
+      showTab("story");
+      $("question").value = question;
+      story.ask(question, language);
+      return { text: "", language: "en-IN" };
+    }
+    const found = await story.answer(question, language);
+    return found ? { text: found.text, language: language || languages().helpLanguage } : { text: story.NOT_YET, language: "en-IN" };
+  },
+  highlight: () => highlight(anchor(), settings.pen), bookmark: toggleBookmark,
+  speed: changeSpeed,
+  show(text, language, brief) {
+    if (!text) return;
+    if (brief) return toast(text);
+    openHelp(true);
+    showTab("word");
+    const said = make("p", text, "answer");
+    said.lang = language;
+    const card = make("div", "", "card");
+    card.append(said);
+    $("panel").replaceChildren(card);
+    announce(text);
+  },
+  help: () => showMore(true), leave: () => setWhole(false),
+  talking(on) {
+    const button = $("talk");
+    if (!button) return;
+    button.textContent = on ? "Stop and send" : "Speak";
+    if (on) button.dataset.on = "1";
+    else delete button.dataset.on;
+  },
+  unlock() {
+    if (allowed) return;
+    allowed = true;
+    audio.src = SILENCE;
+    audio.play().catch(() => {});
+  },
+  known() {
+    const known = settings.knowsEyes;
+    settings.knowsEyes = true;
+    remember("settings", settings);
+    return known;
+  },
+  closed: () => (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true }),
+});
+for (const button of document.querySelectorAll(".open-eyes")) button.addEventListener("click", () => {
+  if ($("more").open) $("more").close();
+  ears.open();
+});
+$("skip").addEventListener("click", () => (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true }));
+
+/* --- Full screen --- */
+
+let whole = false;
+let resting = 0;
+function setWhole(on) {
+  if (on === whole) return;
+  whole = on;
+  $("reader").classList.toggle("whole", on);
+  for (const button of document.querySelectorAll(".full")) button.textContent = on ? "Leave full screen" : "Full screen";
+  // An iPhone has no full screen for pages, but the book can still fill the window.
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (on) {
+    (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true }); // Off the button, or the controls would stay.
+    wakeControls();
+  }
+  if (book) announce(on ? "Full screen. Press Escape to leave." : "Full screen is off");
+}
+/** Show the controls. They step aside when the pointer rests, but never while the keyboard or a menu is on them. */
+function wakeControls() {
+  if (!whole) return;
+  $("reader").classList.remove("resting");
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    const busy = $("reader").querySelector("header :focus-visible, footer :focus-visible, #help :focus, header:hover, footer:hover, #help.open")
+      || !$("menu").hidden || document.querySelector("dialog[open]");
+    if (busy) wakeControls();
+    else $("reader").classList.add("resting");
+  }, 2600);
+}
+for (const type of ["pointermove", "pointerdown", "keydown", "focusin"]) document.addEventListener(type, wakeControls);
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setWhole(false); });
+for (const button of document.querySelectorAll(".full")) button.addEventListener("click", () => {
+  if ($("more").open) $("more").close();
+  setWhole(!whole);
+});
+
+/** A short message over the book. It is announced too, so nobody has to catch it. */
+function toast(text) {
+  announce(text);
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { $("toast").hidden = true; }, 3000 + text.length * 45);
+}
+
+/* --- More --- */
+
+function showMore(shortcuts = false) {
+  $("shortcuts").open = shortcuts;
+  $("sleep").value = sleep.until;
+  if (!$("more").open) $("more").showModal();
+  if (shortcuts) $("shortcuts").querySelector("summary").focus();
+}
+for (const button of document.querySelectorAll(".more")) button.addEventListener("click", () => showMore());
+$("more-close").addEventListener("click", () => $("more").close());
+$("more").addEventListener("click", (event) => { if (event.target === $("more")) $("more").close(); }); // Outside it.
+$("voice").value = settings.voice;
+$("moods").checked = settings.moods;
+$("keys").checked = settings.keys;
+$("voice").addEventListener("change", () => {
+  settings.voice = $("voice").value;
+  instead = false;
+  remember("settings", settings);
+  if (book && settings.voice === "device" && !deviceVoice(book.language)) announce("This device has no voice for this language.");
+  if (isPlaying()) speak(current);
+});
+for (const name of ["moods", "keys"]) $(name).addEventListener("change", () => {
+  settings[name] = $(name).checked;
+  remember("settings", settings);
+  if (name === "moods") setPace();
+});
+
 /* --- Keyboard --- */
 
+/** Keys that work anywhere in the reader. They can be turned off, for screen readers and voice control. */
+const KEYS = {
+  f: () => setWhole(!whole), e: () => ears.open(), "?": () => showMore(true),
+  r: () => ears.does("repeat"), w: () => toast(whereAmI()), x: () => ears.does("explain"),
+  s: () => ears.does("summarise"), c: () => ears.does("recap"), b: () => toast(toggleBookmark()), h: () => toast(highlight(anchor(), marks.get(anchor()) || settings.pen)),
+  n: () => writeNote(line()?.key), "+": () => toast(changeSpeed(1)), "=": () => toast(changeSpeed(1)), "-": () => toast(changeSpeed(-1)),
+};
+
 document.addEventListener("keydown", (event) => {
-  if (!book || $("entry").open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!book || document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey) return;
   const focused = document.activeElement;
-  if (focused.matches("textarea") && event.key !== "Escape") return;
-  if (event.key === " " && !focused.closest("button, a, input")) {
+  if (event.key === "Escape" && !$("note-box").hidden) return closeNote();
+  if (focused.matches("textarea, input, select") && event.key !== "Escape") return;
+  if (event.key === " " && !focused.closest("button, a, input, summary")) {
     event.preventDefault();
     if (!event.repeat) toggle();
   }
-  if (event.key === "Escape" && $("help").classList.contains("open")) return $("help-close").click();
+  if (event.key === "Escape") {
+    if (closeMenu(true)) return;
+    if ($("help").classList.contains("open")) return $("help-close").click();
+    if (whole) return setWhole(false);
+  }
+  const key = event.key.toLowerCase();
+  const inLine = focused.classList.contains("sentence");
+  if (key === "v" && settings.keys) {
+    if (!event.repeat) ears.startTalking();
+    return;
+  }
+  // On a line, H, N and B work even when the other keys are off, as they cannot clash there.
+  if (KEYS[key] && (settings.keys || (inLine && "hnb".includes(key)))) {
+    event.preventDefault(); // Or the letter would land in the note.
+    if (!event.repeat || "+=-".includes(key)) KEYS[key]();
+    return;
+  }
+  if (zoom > 1 && !inLine && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault();
+    return paper.pan(0, event.key === "ArrowDown" ? 0.35 : -0.35);
+  }
   const direction = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
   if (event.key === "PageDown" || event.key === "PageUp") {
     event.preventDefault();
@@ -1337,16 +2007,7 @@ document.addEventListener("keydown", (event) => {
     sentences[position + direction].span?.focus({ preventScroll: true });
   }
   if (event.key === "Enter") speak(position);
-  if (event.key.toLowerCase() === "h") {
-    select(position);
-    $("mark").click();
-  }
-  if (event.key.toLowerCase() === "b") $("bookmark").click();
-  if (event.key.toLowerCase() === "n") {
-    event.preventDefault(); // Or the letter would land in the note.
-    $("write").click();
-  }
-  if (event.key.toLowerCase() === "m") {
+  if (key === "m") {
     const word = focused.querySelector(".chosen");
     if (word) explain(word.textContent, position);
     else announce("Choose a word first, with Shift and an arrow key.");

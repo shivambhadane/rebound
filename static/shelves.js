@@ -1,11 +1,15 @@
 // The library: every book in this browser, how far the reader has got, and everything they have kept.
 import * as library from "./library.js";
+import { PENS } from "./menu.js";
 import { add, coverOf, readyBook, readyBooks, request, tidyName } from "./shelf.js";
 
 const $ = (id) => document.getElementById(id);
 const LETTERS_A_MINUTE = 1000; // About 170 words, an easy reading pace.
 const VIEWS = { all: "All", reading: "Reading", new: "Not started", done: "Finished", notes: "My notes" };
-const LANGUAGES = { "en-IN": "English", "hi-IN": "Hindi", "mr-IN": "Marathi" };
+const LANGUAGES = {
+  "en-IN": "English", "hi-IN": "Hindi", "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada",
+  "ml-IN": "Malayalam", "od-IN": "Odia", "pa-IN": "Punjabi", "ta-IN": "Tamil", "te-IN": "Telugu",
+};
 let view = "all";
 
 function make(tag, text, className) {
@@ -42,6 +46,19 @@ function lineAt(book, key) {
   return book.pages.find((page) => page.number === number)?.paragraphs?.flatMap(({ sentences }) => sentences)[index] || "";
 }
 
+/** What the reader has kept in a book: { key, kind, name, colour?, text?, word? }. */
+function thingsIn(kept) {
+  return [
+    ...Object.entries(kept.notes || {}).map(([key, text]) => ({ key, kind: "note", name: "Note", text })),
+    ...(kept.bookmarks || []).map((key) => ({ key, kind: "bookmark", name: "Bookmark", ribbon: kept.ribbons?.[key] || "red" })),
+    ...(kept.marks || []).filter((key) => typeof key === "string").map((key) => {
+      const pen = PENS[kept.colours?.[key]] || PENS.yellow;
+      return { key, kind: "highlight", name: `Highlight ${pen.sign} ${pen.means}`, colour: kept.colours?.[key] || "yellow" };
+    }),
+    ...(kept.words || []).map(({ key, word, meaning, language }) => ({ key, kind: "word", name: "Word", word, text: meaning, language })),
+  ];
+}
+
 /** Letters in a book that has never been opened, so its length can be shown. */
 const lettersIn = (book) => book.pages.reduce((sum, page) => sum
   + (page.paragraphs || []).reduce((all, { sentences }) => all + sentences.join(" ").length, 0), 0);
@@ -51,7 +68,7 @@ const ownNames = () => request("/api/own-books").then((response) => response.jso
 /** Free books fill an empty library. Where the owner's own books do that, only the free ones already begun are shown. */
 function isShown({ id }, withOwn) {
   const kept = library.recall(id) || {};
-  return !kept.hidden && (!withOwn || kept.shown || kept.share > 0 || kept.done || [kept.marks, kept.bookmarks, Object.keys(kept.notes || {})].some((list) => list?.length));
+  return !kept.hidden && (!withOwn || kept.shown || kept.share > 0 || kept.done || thingsIn(kept).length > 0);
 }
 
 async function everyBook() {
@@ -130,10 +147,10 @@ async function again(id, message) {
 /** Take a book back to its cover. The reader says what happens to their notes. Words and sound already paid for stay. */
 function reset(book, kept) {
   const box = $("reset");
-  const things = Object.keys(kept.notes || {}).length + (kept.bookmarks || []).length + (kept.marks || []).length;
+  const things = thingsIn(kept).length;
   $("reset-title").textContent = `Reset “${book.title}”?`;
   $("reset-text").textContent = "The book goes back to its cover, as if you had not started it." + (things
-    ? " You can keep your notes, bookmarks and highlights, or erase them. Erased notes cannot be brought back." : "");
+    ? " You can keep your notes, bookmarks, highlights and words, or erase them. Erased notes cannot be brought back." : "");
   $("reset-keep").textContent = things ? "Start again, keep my notes" : "Start again";
   $("reset-all").hidden = !things;
   box.returnValue = "";
@@ -141,9 +158,9 @@ function reset(book, kept) {
   box.onclose = () => {
     const choice = box.returnValue;
     if (!choice) return; // Cancelled: the browser puts the keyboard back on Reset.
-    const { notes, bookmarks, marks } = library.recall(book.id) || {};
+    const { notes, bookmarks, ribbons, marks, colours, words } = library.recall(book.id) || {};
     // shown: a free book stays in the library even though it is no longer begun.
-    library.remember(book.id, { shown: true, ...(choice === "keep" && { notes, bookmarks, marks }) });
+    library.remember(book.id, { shown: true, ...(choice === "keep" && { notes, bookmarks, ribbons, marks, colours, words }) });
     again(book.id, !things ? "Book reset." : choice === "keep" ? "Book reset. Your notes are kept." : "Book reset. Your notes are erased.");
   };
   box.showModal();
@@ -165,9 +182,9 @@ function volume({ book, kept, state }) {
     bar.ariaHidden = "true"; // The words above say the same.
     body.append(bar);
   }
-  const things = [
-    [Object.keys(kept.notes || {}).length, "note"], [(kept.bookmarks || []).length, "bookmark"], [(kept.marks || []).length, "highlight"],
-  ].filter(([number]) => number).map(([number, name]) => count(number, name));
+  const all = thingsIn(kept);
+  const things = ["note", "bookmark", "highlight", "word"].map((name) => [all.filter(({ kind }) => kind === name).length, name])
+    .filter(([number]) => number).map(([number, name]) => count(number, name));
   const about = book.ready ? `${LANGUAGES[book.language]} · Free book` : count(book.pages.length, "PDF page");
   if (book.author) {
     const author = make("p", book.author);
@@ -210,11 +227,7 @@ function volume({ book, kept, state }) {
 
 /** Everything kept in one book, in reading order. Each one opens its place. */
 async function keptIn({ book, kept }) {
-  const all = [
-    ...Object.entries(kept.notes || {}).map(([key, text]) => ({ key, kind: "Note", text })),
-    ...(kept.bookmarks || []).map((key) => ({ key, kind: "Bookmark" })),
-    ...(kept.marks || []).filter((key) => typeof key === "string").map((key) => ({ key, kind: "Highlight" })),
-  ];
+  const all = thingsIn(kept);
   if (!all.length) return [];
   if (book.ready) book = await readyBook(book.id);
   const order = (key) => key.split(".").reduce((sum, part) => sum * 100000 + Number(part), 0);
@@ -222,15 +235,21 @@ async function keptIn({ book, kept }) {
   const title = make("h2", book.title);
   title.lang = book.language;
   const list = make("ul");
-  list.append(...all.sort((a, b) => order(a.key) - order(b.key)).map(({ key, kind, text }) => {
+  list.append(...all.sort((a, b) => order(a.key) - order(b.key)).map(({ key, name, text, word, language, colour, ribbon }) => {
     const item = make("li");
     const link = make("a", "", "card");
     link.href = `#${book.id}@${key}`;
-    link.append(make("span", `${kind} · ${book.ready ? "Part" : "PDF page"} ${parseInt(key, 10)}`, "note"));
-    const quote = make("span", lineAt(book, key), "quote");
+    if (colour || ribbon) link.dataset.colour = colour || ribbon;
+    if (ribbon) link.dataset.kind = "ribbon";
+    link.append(make("span", `${name} · ${book.ready ? "Part" : "PDF page"} ${parseInt(key, 10)}`, "note"));
+    const quote = make("span", word || lineAt(book, key), "quote");
     quote.lang = book.language;
     link.append(quote);
-    if (text) link.append(make("span", text, "written"));
+    if (text) {
+      const own = make("span", text, "written");
+      if (language) own.lang = language;
+      link.append(own);
+    }
     item.append(link);
     return item;
   }));
@@ -252,7 +271,7 @@ new ResizeObserver(() => {
 async function fill() {
   const books = await everyBook();
   const has = (state) => books.filter((each) => each.state === state).length;
-  const notes = books.reduce((sum, { kept }) => sum + Object.keys(kept.notes || {}).length + (kept.bookmarks || []).length + (kept.marks || []).length, 0);
+  const notes = books.reduce((sum, { kept }) => sum + thingsIn(kept).length, 0);
   const numbers = { all: books.length, reading: has("reading"), new: has("new"), done: has("done"), notes };
 
   $("views").replaceChildren(...Object.entries(VIEWS).map(([name, words]) => {
@@ -288,7 +307,7 @@ async function fill() {
     reading: "Nothing is open yet. Start any book and it moves here.",
     new: "You have started every book here.",
     done: "Books you finish will stand here.",
-    notes: "Notes, bookmarks and highlights from all your books will be here.",
+    notes: "Notes, bookmarks, highlights and saved words from all your books will be here.",
   }[view];
   const kept = view === "notes" ? (await Promise.all(books.map(keptIn))).flat() : [];
   const shown = books.filter(({ state }) => view === "all" || state === view);

@@ -15,7 +15,6 @@ const LIGHTS = {
     white: "#fdfaf3",
     ink: "#2b2520",
     mark: "#f2d98a",
-    pen: "#b9cf95",
     sun: [-0.62, 0.42, 0.82],
     sunCol: [1.0, 0.95, 0.84],
     sky: [0.8, 0.88, 1.0],
@@ -29,7 +28,6 @@ const LIGHTS = {
     white: "#faf6ec",
     ink: "#2b2520",
     mark: "#eacb7c",
-    pen: "#b4c98c",
     sun: [-0.35, 0.5, 0.95],
     sunCol: [1.0, 0.97, 0.86],
     sky: [0.84, 0.95, 0.88],
@@ -43,7 +41,6 @@ const LIGHTS = {
     white: "#fbf3e2",
     ink: "#2e2218",
     mark: "#ddb45f",
-    pen: "#a9c07c",
     sun: [0.52, 0.62, 0.9],
     sunCol: [1.0, 0.94, 0.82],
     sky: [1.0, 0.93, 0.84],
@@ -57,7 +54,6 @@ const LIGHTS = {
     white: "#f8ead0",
     ink: "#120904",
     mark: "#e3be7a",
-    pen: "#a3ad5f",
     sun: [0.78, 0.58, 0.72],
     sunCol: [1.0, 0.84, 0.6],
     sky: [0.95, 0.74, 0.56],
@@ -71,7 +67,6 @@ const LIGHTS = {
     white: "#c2bfb4",
     ink: "#d8cbb4",
     mark: "#5a4a2a",
-    pen: "#35503f",
     sun: [-0.6, 0.5, 0.8],
     sunCol: [0.72, 0.82, 1.0],
     sky: [0.55, 0.64, 0.95],
@@ -94,6 +89,7 @@ const W = 100,
 let H = 128, // the height of a page, which follows the shape of the PDF
   THICK = 14; // all the pages together, which follows how many there are
 const TIME = 1150; // one page turn, in milliseconds
+const SILK = 8; // pieces along a ribbon
 const COLS = 40,
   ROWS = 14; // how finely the paper bends
 const LEFT = 11.5,
@@ -102,6 +98,22 @@ const LEFT = 11.5,
   TYPED = 128, // the height of a page we set in type ourselves
   BOTTOM = TYPED - 14; // where the text may go
 const FACE = "Tiro, Georgia, serif";
+/** The reader's highlighters. id tells the shader which one it is; print is how it looks on a white page. */
+const PENS = {
+  yellow: { id: 0, print: "#ffe680" },
+  green: { id: 1, print: "#c3eb8f" },
+  blue: { id: 2, print: "#b3daff" },
+  pink: { id: 3, print: "#ffbfd3" },
+};
+const RIBBONS = { red: "#b3161c", blue: "#1d56b8", green: "#1f7a3d", gold: "#c98a12" };
+/** Each highlighter has its own sign in the margin, and a note has a small page, so colour is never the only clue. */
+const SIGNS = {
+  yellow: "M4.1 0h1.8l-.4 6.4h-1zM4.1 8h1.8v1.8H4.1z",
+  green: "M5 9.6C-1.6 5.2.2.6 3 .6c1 0 1.7.6 2 1.4C5.3 1.2 6 .6 7 .6c2.8 0 4.6 4.6-2 9z",
+  blue: "M2 3C2 1 3.3 0 5 0s3 1.1 3 2.800c0 2.2-2.2 2.3-2.2 3.800H4.200c0-2.4 2.1-2.5 2.1-3.7 0-.8-.5-1.3-1.3-1.300S3.7 2.2 3.7 3zM4.1 8h1.800v1.800H4.100z",
+  pink: "M5 0l1.5 3.3 3.5.4L7.4 6.1 8.1 9.7 5 7.9 1.9 9.700l.7-3.600L0 3.700l3.5-.4z",
+  note: "M1 0h8v7L6.5 9.800H1zM2.6 2.300v.9h4.800v-.9zM2.6 4.500v.9h4.800v-.9z",
+};
 const NO_PICK = new Float32Array(4);
 
 /* ===== Small maths ===== */
@@ -167,7 +179,7 @@ const VS = `in vec3 P; in vec3 N; in vec2 T; uniform mat4 VP, SP; uniform mat4 M
 void main(){ vec4 q=M*vec4(P,1.); w=q.xyz; n=mat3(M)*N; t=T; s=SP*(q+vec4(normalize(mat3(M)*N)*.0,0.)); gl_Position=VP*q; }`;
 const FS = `in vec3 w, n; in vec2 t; in vec4 s; out vec4 o;
 uniform int mat; uniform vec3 eye, sun, sunCol, sky, paper, white, ink, mark, cloth; uniform vec4 foot; uniform float exact, tall, thick; uniform float wood, pool, time, taps, kind, flatness, lift; uniform vec2 poolAt;
-uniform sampler2D A, B, desk, shade; uniform vec4 lines[24]; uniform int nLines; uniform vec3 pen; uniform vec4 pick; uniform float sweep;
+uniform sampler2D A, B, desk, shade; uniform vec4 lines[24]; uniform int nLines; uniform vec3 dye; uniform vec4 pick; uniform float sweep;
 ${NOISE}
 float occl(vec3 nn){
   vec3 c=s.xyz/s.w*.5+.5; if(c.x<0.||c.x>1.||c.y<0.||c.y>1.) return 1.;
@@ -197,13 +209,17 @@ void main(){
       c*=mix(vec3(1.),vec3(1.,.80,.30),hl*.85); c=mix(c,vec3(.10,.05,.02),un*.85); }
     else {
       m=seen.r; back=other.r; c=paper*(1.+fib*.06+tooth*.03);
-      c=mix(c,mark*(1.+fib*.13),hl*.92); m=max(m,un); c=mix(c,pen*(1.+fib*.13),seen.g*.88); c=mix(c,ink,pow(m,.6)); }
+      c=mix(c,mark*(1.+fib*.13),hl*.92); m=max(m,un); 
+      if(seen.g>.02){ float k=seen.b/seen.g; vec3 d=k<.17?vec3(1.,.83,.16):k<.5?vec3(.50,.83,.16):k<.83?vec3(.34,.68,1.):vec3(1.,.46,.63);  // yellow, green, blue, pink
+        c=mix(c,dot(paper,vec3(.33))<.1?d*d*.075+.012:c*mix(vec3(1.),d,.82),clamp(seen.g*1.1,0.,1.)); }
+      c=mix(c,ink,pow(m,.6)); }
     if(here&&uv.x>pick.x&&uv.x<pick.z&&uv.y>pick.y&&uv.y<pick.w) c=vec3(.0103,.1714,.8070);
     float sp=t.x*100.; ao=1.-.40*exp(-sp/2.2)*(1.-.6*lift)-.20*exp(-sp/9.)*(1.-lift);
     vec2 ed=min(uv,1.-uv)*vec2(100.,tall); ao*=1.-.08*exp(-min(ed.x,ed.y)/.5); nn=normalize(nn+vec3(fib*.06,tooth*.04,0.)); gloss=.014; power=9.; thru=1.; c*=mix(1.,1.-back*.10,lift); }
   else if(mat==2){ float m=t.x>=0.?texture(A,t).r:0.; vec2 f=w.xy*3.6; float wv=sin(f.x*3.14159)*sin(f.y*3.14159), sl=fbm(w.xy*.5); vec3 cl=cloth*(1.+.42*wv+.7*(sl-.5)); c=mix(cl,vec3(.80,.50,.14),m); nn=normalize(nn+vec3(.10*cos(f.x*3.14159),.10*cos(f.y*3.14159),0.)*(1.-m)); gloss=mix(.022,.7,m); power=mix(14.,22.,m); }
   else if(mat==5){                                    // a printed cover: the book's own first page, on card
     c=t.x>=0.?pow(texture(A,t,-.6).rgb,vec3(2.2)):cloth; float gr=t.x>=0.?exp(-pow((t.x-.052)/.011,2.)):0.; c*=.90*(1.-.42*gr); nn=normalize(nn+vec3((t.x-.052)*gr*14.,0.,0.)); gloss=.09; power=26.; }
+  else if(mat==6){ if(dot(nn,V)<0.) nn=-nn; float warp=sin(t.x*150.)*.5+.5, weft=sin(t.y*190.)*.5+.5; c=dye*(.86+.10*warp+.08*weft)*(1.-.34*smoothstep(.36,.5,abs(t.x-.5))); gloss=.16; power=18.; }  // a silk ribbon
   else if(mat==3){ float y=t.y*thick; float ln=vn(vec2(t.x*.25,y*13.)), thin=vn(vec2(t.x*.6+9.,y*31.)); c=mix(paper,white,exact)*(.66+.22*ln+.14*thin); ao=.50+.50*smoothstep(0.,1.6,y); }
   float d=dot(nn,sun), sh=d>-.05?occl(nn):0., m=mask(w), wrap=mat==1?clamp((d+.12)/1.12,0.,1.):max(d,0.);
   float flick=kind==3.?1.+.05*sin(time*11.)*sin(time*4.3)+.03*sin(time*23.):1.;
@@ -345,6 +361,7 @@ export function createBook(view, on) {
     S.L = shape(blank, g);
     S.R = shape(blank, g);
     S.air = [0, 1, 2, 3].map(() => shape(blank, g));
+    S.ribbons = Array.from({ length: 10 }, () => shape(new Float32Array(3 * (SILK + 1) * 8), gridIndex(2, SILK)));
     const e = [],
       n = COLS + 1;
     [0, n * 2].forEach((o) => {
@@ -552,7 +569,8 @@ export function createBook(view, on) {
           parts: pieces.slice(1).map((part) => ({ leaf: part.source, share: part.from / text.length })),
         };
       }
-    pages.forEach((page, n) => (page.runs = before[n]?.runs)); // The letters of a page never move.
+    // The letters of a page never move, but a scan has none until it is read.
+    pages.forEach((page, n) => (page.runs = before[n]?.runs?.length ? before[n].runs : undefined));
     pages.forEach(findOn);
   }
   const FINE = 1000; // letters are placed on paper this wide, then scaled to book units
@@ -569,8 +587,10 @@ export function createBook(view, on) {
 
   /* ===== Setting the type. Pages near the reader are set ahead of time, so turning never has to wait. ===== */
   const set = new Map(); // page number, 'cover' or 'end' -> { t: picture, ... }
-  let marks = new Set(),
-    stamp = 0; // highlighted sentences, and a count of changes
+  let marks = new Map(), // the colour of each highlighted sentence
+    noted = new Set(), // sentences with a note
+    ribbons = new Map(), // the colour of the ribbon on each bookmarked page
+    stamp = 0; // counts changes to the first two, which are printed on the page
   function rowsOf(n, i) {
     // the lines a sentence takes on a page
     const rows = new Map();
@@ -581,6 +601,33 @@ export function createBook(view, on) {
         else rows.set(w.y, { from: w.x, to: w.x + w.w, y: w.y, fs: w.fs });
       }
     return [...rows.values()];
+  }
+  /** The highlighter behind a page's words, and the signs in its margin. k is pixels for each book unit. */
+  function pen(g, n, k, colour) {
+    for (const [i, name] of marks) {
+      const rows = rowsOf(n, i);
+      if (!rows.length) continue;
+      g.fillStyle = colour(PENS[name]);
+      for (const r of rows) g.fillRect((r.from - 0.6) * k, (r.y - r.fs * 0.84) * k, (r.to - r.from + 1.2) * k, r.fs * 1.14 * k);
+    }
+  }
+  function signs(g, n, k, ink) {
+    const draw = (name, x, y, fs) => {
+      const size = clamp(fs * 0.62, 2, 3.6);
+      g.save();
+      g.translate(x * k, (y - fs * 0.32 - size / 2) * k);
+      g.scale((size * k) / 10, (size * k) / 10);
+      g.fillStyle = ink;
+      g.fill(new Path2D(SIGNS[name]), "evenodd");
+      g.restore();
+    };
+    for (const i of new Set([...marks.keys(), ...noted])) {
+      const r = rowsOf(n, i)[0];
+      if (!r) continue;
+      const line = pages[n].words.filter((word) => Math.abs(word.y - r.y) < r.fs * 0.3);
+      if (marks.has(i)) draw(marks.get(i), Math.max(0.6, Math.min(...line.map(({ x }) => x)) - 4.6), r.y, r.fs);
+      if (noted.has(i)) draw("note", Math.min(W - 4.2, Math.max(...line.map(({ x, w }) => x + w)) + 1.4), r.y, r.fs);
+    }
   }
   const pixels = () =>
     Math.min(
@@ -593,7 +640,7 @@ export function createBook(view, on) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, file ? 4 : 1);
     if (file) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, canvas);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, canvas);
     gl.generateMipmap(gl.TEXTURE_2D);
     smoothTex();
     const kept = { t, px, stamp, ...made };
@@ -619,10 +666,8 @@ export function createBook(view, on) {
     const g = canvas.getContext("2d"),
       k = px / H;
     g.globalCompositeOperation = "multiply";
-    g.fillStyle = "#d2e88f";
-    for (const i of new Set(pages[n].words.map((word) => word.i)))
-      if (marks.has(i))
-        for (const r of rowsOf(n, i)) g.fillRect((r.from - 0.5) * k, (r.y - r.fs * 0.84) * k, (r.to - r.from + 1) * k, r.fs * 1.12 * k);
+    pen(g, n, k, ({ print }) => print);
+    signs(g, n, k, "#4a3524");
     keep(n, canvas, px, { stamp: mark });
   }
   function setPage(n) {
@@ -655,14 +700,11 @@ export function createBook(view, on) {
       g.font = fs * k + "px " + FACE;
       g.fillText(text, x * k, y * k);
     };
-    // Red holds the ink and green holds the highlighter.
+    // Red holds the ink, green holds the highlighter, and blue beside green says which highlighter.
     g.globalCompositeOperation = "lighter";
     if (typeof n === "number") {
-      g.fillStyle = "#0f0";
-      for (const i of new Set(pages[n].words.map((word) => word.i)))
-        if (marks.has(i))
-          for (const r of rowsOf(n, i))
-            g.fillRect((r.from - 0.7) * k, (r.y - r.fs * 0.85) * k, (r.to - r.from + 1.4) * k, r.fs * 1.16 * k);
+      pen(g, n, k, ({ id }) => `rgb(0 255 ${id * 85})`);
+      signs(g, n, k, "#f00");
     }
     g.fillStyle = g.strokeStyle = "#f00";
     if (full) cover(g, k, w, h, type);
@@ -905,6 +947,40 @@ export function createBook(view, on) {
       }
     put(o, VB);
   }
+  /** A ribbon over the top of a page, near its outer corner. face is -1 for the back of a turning page. */
+  function ribbon(o, ang, z0, sx, face) {
+    const v = new Float32Array(3 * (SILK + 1) * 8),
+      ds = W / COLS;
+    for (let r = 0; r <= SILK; r++) {
+      const along = (r / SILK) * 14 - 7.5; // from above the page, down into its empty margin
+      const row = Math.min(ROWS, Math.round((clamp(along, 0, H) / H) * ROWS));
+      let x = 0,
+        z = z0,
+        c = 0;
+      for (; c * ds < 83; c++) {
+        x += Math.cos(ang(c, row)) * ds;
+        z += Math.sin(ang(c, row)) * ds;
+      }
+      const a = ang(c, row);
+      for (let side = 0; side < 3; side++) {
+        const out = side * 2.6,
+          i = (r * 3 + side) * 8,
+          notch = r === SILK && side !== 1 ? 2.2 : 0,
+          up = face * (0.22 + (side === 1 ? 0.08 : 0));
+        v.set(
+          [
+            (x + Math.cos(a) * out - Math.sin(a) * up) * sx,
+            H / 2 - along - notch,
+            z + Math.sin(a) * out + Math.cos(a) * up - Math.max(0, -along) * 0.3 * face,
+            -Math.sin(a) * face * sx, 0, Math.cos(a) * face,
+            side / 2, r / SILK,
+          ],
+          i,
+        );
+      }
+    }
+    put(o, v);
+  }
   function stack(o, rest, sx, T) {
     // the cut edges of all the pages underneath
     const n = COLS + 1,
@@ -993,7 +1069,7 @@ export function createBook(view, on) {
   }
 
   /* ===== Camera ===== */
-  const cam = { x: 0, scale: 5, dist: 400, vp: null, eye: [0, 0, 0] },
+  const cam = { x: 0, y: 0, scale: 5, dist: 400, vp: null, eye: [0, 0, 0] },
     TILT = 0.2,
     FOV = 0.3; // a long lens a little above the book, so pages keep their shape
   function aim() {
@@ -1003,19 +1079,40 @@ export function createBook(view, on) {
     const wide = narrow ? W * 0.5 + 4 : W + 9,
       tall = H / 2 + (narrow ? 8 : 9),
       t = Math.tan(FOV / 2);
-    cam.dist = Math.max(wide / ((t * w) / h), tall / t) * 1.0 + 8;
+    cam.dist = (Math.max(wide / ((t * w) / h), tall / t) + 8) / zoom;
     cam.scale = h / (2 * t * cam.dist);
     place();
   }
+  let zoom = 1, // how close the reader is. Only for the file's own pages: large text has its own size.
+    pan = { x: 0, y: 0 }; // where they look while close
+  const room = () => {
+    const tall = Math.tan(FOV / 2) * cam.dist,
+      wide = (tall * (view.clientWidth || 1)) / (view.clientHeight || 1);
+    return { x: Math.max(0, W + 5 - wide), y: Math.max(0, H / 2 + 7 - tall) };
+  };
   const camGoal = () => {
     const k = goalNow();
-    return k === 0 ? W / 2 : narrow ? (side * W) / 2 : 0;
+    return k === 0 ? W / 2 : zoom > 1 ? pan.x : narrow ? (side * W) / 2 : 0;
   };
+  const tallGoal = () => (zoom > 1 && goalNow() ? pan.y : 0);
+  function lookAt(x, y) {
+    const most = room();
+    pan = { x: clamp(x, -most.x, most.x), y: clamp(y, -most.y, most.y) };
+    wake();
+  }
+  /** While close, start at the top of a page, or keep the spoken line in sight. */
+  function follow(leaf, position = -1) {
+    if (zoom === 1) return;
+    const n = leaf ?? visible()[0],
+      row = position >= 0 && pages[n] ? rowsOf(n, position)[0] : null,
+      left = typeof n === "number" ? (sideOf(n) - 1) / 2 * W : 0;
+    lookAt(left + (row ? (row.from + Math.min(W, row.to)) / 2 : W / 2), row ? H / 2 - row.y : H / 2);
+  }
   function place() {
     const w = view.clientWidth || 1,
       h = view.clientHeight || 1;
-    cam.eye = [cam.x, -Math.sin(TILT) * cam.dist, Math.cos(TILT) * cam.dist];
-    cam.vp = mul(persp(FOV, w / h, 80, 4000), look(cam.eye, [cam.x, 0, 0], [0, 1, 0]));
+    cam.eye = [cam.x, cam.y - Math.sin(TILT) * cam.dist, Math.cos(TILT) * cam.dist];
+    cam.vp = mul(persp(FOV, w / h, 80, 4000), look(cam.eye, [cam.x, cam.y, 0], [0, 1, 0]));
   }
   const toScreen = (x, y, z) => {
     const m = cam.vp,
@@ -1103,7 +1200,7 @@ export function createBook(view, on) {
     const { px, word } = wordAt(e) || {};
     if (!word || word.i === null) return false;
     drop();
-    on.tap(word.i, word.start + Math.floor(clamp((px - word.x) / word.w, 0, 0.999) * word.text.length));
+    on.tap(word.i, word.start + Math.floor(clamp((px - word.x) / word.w, 0, 0.999) * word.text.length), e.clientX, e.clientY);
     return true;
   }
 
@@ -1123,7 +1220,6 @@ export function createBook(view, on) {
     white: lin(L.white),
     ink: lin(L.ink),
     mark: lin(L.mark),
-    pen: lin(L.pen),
     sun: norm(L.sun),
     sunCol: L.sunCol.slice(),
     sky: L.sky.slice(),
@@ -1186,6 +1282,23 @@ export function createBook(view, on) {
       });
     });
 
+    let silk = 0;
+    const hang = (n, ang, z, sx, face) => {
+      const o = ribbons.has(n) && S.ribbons[silk++];
+      if (!o) return;
+      ribbon(o, ang, z, sx, face);
+      add(o, I, 6, null, null, { dye: lin(RIBBONS[ribbons.get(n)] || RIBBONS.red) });
+    };
+    if (at > 0 || lo > 0) {
+      hang(R, (c) => restR[c], z0, 1, 1);
+      if (cp === 1) hang(leftOf(Math.max(1, lo)), (c) => restL[c], z0, -1, 1);
+      flying.forEach((l, i) => {
+        const z = z0 + 0.05 + 0.1 * mix(flying.length - 1 - i, i, l.p);
+        hang(rightOf(l.k), (c, r) => l.a[r * COLS + c], z, 1, 1);
+        hang(leftOf(l.k + 1), (c, r) => l.a[r * COLS + c], z, 1, -1);
+      });
+    }
+
     const sun = cur.sun,
       sw = 178,
       SP = mul(ortho(sw, sw, 10, 620), look([sun[0] * 300, sun[1] * 300, sun[2] * 300], [0, 0, 0], [0, 1, 0]));
@@ -1213,7 +1326,7 @@ export function createBook(view, on) {
     gl.uniformMatrix4fv(u.VP, false, cam.vp);
     gl.uniformMatrix4fv(u.SP, false, SP);
     gl.uniform3fv(u.eye, cam.eye);
-    ["sun", "sunCol", "sky", "paper", "white", "ink", "mark", "pen"].forEach((k) => gl.uniform3fv(u[k], cur[k]));
+    ["sun", "sunCol", "sky", "paper", "white", "ink", "mark"].forEach((k) => gl.uniform3fv(u[k], cur[k]));
     gl.uniform3fv(u.cloth, cloth);
     gl.uniform4f(u.foot, -(W + RIM) * ease(cp), -H / 2 - RIM, W + RIM, H / 2 + RIM);
     gl.uniform1f(u.exact, file ? 1 : 0);
@@ -1240,6 +1353,7 @@ export function createBook(view, on) {
     list.forEach((o) => {
       gl.uniformMatrix4fv(u.M, false, o.m);
       gl.uniform1i(u.mat, o.mat);
+      if (o.dye) gl.uniform3fv(u.dye, o.dye);
       gl.uniform1f(u.flatness, o.flat);
       gl.uniform1f(u.lift, o.lift);
       gl.uniform4fv(u.pick, o.pick || NO_PICK);
@@ -1314,6 +1428,11 @@ export function createBook(view, on) {
       cam.x += (cx - cam.x) * (calm.matches ? 1 : 1 - Math.exp(-dt * 4.6));
       busy = true;
     } else cam.x = cx;
+    const cy = tallGoal();
+    if (Math.abs(cy - cam.y) > 0.02) {
+      cam.y += (cy - cam.y) * (calm.matches || (hold && hold.look) ? 1 : 1 - Math.exp(-dt * 4.6));
+      busy = true;
+    } else cam.y = cy;
     place();
     if (sweep < 1) {
       sweep = calm.matches ? 1 : Math.min(1, sweep + dt * 2.2);
@@ -1322,7 +1441,7 @@ export function createBook(view, on) {
     if (fade) {
       const k = clamp((t - (fade.t0 = fade.t0 || t)) / 700),
         e = ease(k);
-      ["paper", "white", "ink", "mark", "pen", "sun", "sunCol", "sky", "wood", "pool"].forEach((n) => {
+      ["paper", "white", "ink", "mark", "sun", "sunCol", "sky", "wood", "pool"].forEach((n) => {
         cur[n] = fade.a[n].map((v, i) => mix(v, fade.b[n][i], e));
       });
       cur.sun = norm(cur.sun);
@@ -1419,6 +1538,7 @@ export function createBook(view, on) {
   /** Go to a page (-1 is the cover). The promise ends when the page lands, or soon after if the tab is hidden. */
   function show(leaf) {
     drop();
+    if (zoom > 1) setTimeout(() => shown && follow(leaf, now));
     const from = goalNow(),
       to = openingOf(leaf),
       dir = to - from,
@@ -1484,11 +1604,36 @@ export function createBook(view, on) {
   view.addEventListener("pointerdown", (e) => {
     if (e.button || air.some((l) => !l.peek)) return;
     const s = onDesk(e);
-    hold = { id: e.pointerId, x: e.clientX, s, side: s.x > 0 || at === 0 ? 1 : -1, speed: 0 };
+    if (hold && e.pointerType === "touch" && !hold.l) {
+      // A second finger: bring the page closer, or further away.
+      hold.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, far: Math.hypot(e.clientX - hold.x, e.clientY - hold.y) };
+      return;
+    }
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, s, side: s.x > 0 || at === 0 ? 1 : -1, speed: 0 };
   });
   view.addEventListener("pointermove", (e) => {
     const s = onDesk(e);
+    if (hold?.pinch) {
+      const p = hold.pinch;
+      if (e.pointerId === p.id) Object.assign(p, { x: e.clientX, y: e.clientY });
+      else Object.assign(hold, { x: e.clientX, y: e.clientY });
+      const by = Math.hypot(p.x - hold.x, p.y - hold.y) / (p.far || 1);
+      if (by > 1.3 || by < 0.77) {
+        p.far *= by;
+        on.zoom(by > 1 ? 1 : -1);
+      }
+      return;
+    }
     if (hold && hold.id === e.pointerId) {
+      if (zoom > 1 && at > 0) {
+        const [dx, dy] = [e.clientX - hold.x, e.clientY - hold.y];
+        if (!hold.look && Math.hypot(dx, dy) < 7) return;
+        if (!hold.look) hold.look = { ...pan };
+        lookAt(hold.look.x - dx / cam.scale, hold.look.y + dy / cam.scale);
+        cam.x = pan.x;
+        view.classList.add("held");
+        return;
+      }
       if (!hold.l) {
         const dx = e.clientX - hold.x;
         if (Math.abs(dx) < 7 || calm.matches) return;
@@ -1565,10 +1710,11 @@ export function createBook(view, on) {
     }
   });
   function release(e) {
-    if (!hold || hold.id !== e.pointerId) return;
+    if (!hold || (hold.id !== e.pointerId && hold.pinch?.id !== e.pointerId)) return;
     const h = hold;
     hold = null;
     view.classList.remove("held");
+    if (h.look || h.pinch) return;
     if (h.l) {
       const l = h.l,
         quick = Math.abs(h.speed) > 0.01 && e.timeStamp - (h.t || 0) < 90,
@@ -1591,7 +1737,13 @@ export function createBook(view, on) {
       if (goal === (h.dir > 0 ? 1 : 0)) side = h.dir > 0 ? (l.k === 0 ? 1 : -1) : 1;
       glide(l, goal, 260 + 620 * Math.abs(goal - l.p));
     } else if (h.pan) turn(h.pan);
-    else if (Math.abs(e.clientX - h.x) > 7 || h.s.raw < 0 || h.s.raw > 1 || Math.abs(h.s.x) > W + 4) return;
+    else if (Math.abs(e.clientX - h.x) <= 7 && at > 0 && h.s.raw > -0.07 && h.s.raw < 0.1 && Math.abs(h.s.x) > W * 0.76
+      && Math.abs(h.s.x) < W + 4 && !wordAt(e)?.word) {
+      // The top corner of a page is where its ribbon goes.
+      const n = h.s.x > 0 ? rightOf(at) : leftOf(at);
+      drop();
+      if (pages[n]) on.corner(n, e.clientX, e.clientY);
+    } else if (Math.abs(e.clientX - h.x) > 7 || h.s.raw < 0 || h.s.raw > 1 || Math.abs(h.s.x) > W + 4) return;
     else if (at === 0) {
       if (h.s.x > 0) turn(1);
     } else if (tapped(e)) return;
@@ -1610,6 +1762,18 @@ export function createBook(view, on) {
   }
   view.addEventListener("pointerup", release);
   view.addEventListener("pointercancel", release);
+  view.addEventListener("wheel", (e) => {
+    if (e.ctrlKey) {
+      e.preventDefault();
+      if (Math.abs((wheel += e.deltaY)) < 60) return;
+      on.zoom(wheel < 0 ? 1 : -1);
+      wheel = 0;
+    } else if (zoom > 1) {
+      e.preventDefault();
+      lookAt(pan.x + e.deltaX / cam.scale, pan.y - e.deltaY / cam.scale);
+    }
+  }, { passive: false });
+  let wheel = 0;
   view.addEventListener("pointerleave", () => {
     if (!hold) drop();
   });
@@ -1667,6 +1831,7 @@ export function createBook(view, on) {
       if (scale !== cam.scale || narrow !== wasNarrow) finishAll();
       scale = cam.scale;
       cam.x = camGoal();
+      cam.y = tallGoal();
       place();
       prepare();
       return after();
@@ -1723,6 +1888,8 @@ export function createBook(view, on) {
       if (story && next.file !== file) forget();
       story = next;
       file = next.file || null;
+      if (!same) zoom = 1;
+      view.style.touchAction = zoom > 1 ? "none" : "";
       pages = same ? pages : [];
       first = file?.front ? 1 : 0;
       shift = file ? file.shift : 0;
@@ -1785,6 +1952,7 @@ export function createBook(view, on) {
       if (position !== now) {
         now = position;
         sweep = 0;
+        if (position >= 0 && visible().includes(where[position]?.leaf)) follow(where[position].leaf, position);
         wake();
       }
     },
@@ -1792,12 +1960,34 @@ export function createBook(view, on) {
       picked = next;
       wake();
     },
-    highlights(next) {
-      marks = new Set(next);
-      stamp++;
-      prepare();
+    /** marks: the colour of each highlighted sentence. notes: sentences with a note. pages: the ribbon on each page. */
+    keepsakes({ marks: nextMarks, notes, pages: nextRibbons }) {
+      ribbons = new Map(nextRibbons);
+      const same = nextMarks.size === marks.size && notes.size === noted.size
+        && [...nextMarks].every(([i, name]) => marks.get(i) === name) && [...notes].every((i) => noted.has(i));
+      if (!same) {
+        marks = new Map(nextMarks);
+        noted = new Set(notes);
+        stamp++;
+        if (shown) prepare();
+      }
       wake();
     },
+    /** Come closer to the file's own pages: 1 shows the whole book. */
+    zoom(next) {
+      if (next === zoom || !file) return;
+      const from = zoom;
+      zoom = next;
+      aim();
+      if (zoom === 1) pan = { x: 0, y: 0 };
+      else if (from === 1) follow(where[now]?.leaf, now);
+      else lookAt(pan.x, pan.y);
+      view.style.touchAction = zoom > 1 ? "none" : "";
+      layOut(size, 0);
+      wake();
+    },
+    /** Look around while close, in screens. */
+    pan: (x, y) => lookAt(pan.x + (x * view.clientWidth) / cam.scale, pan.y - (y * view.clientHeight) / cam.scale),
     reading(next) {
       reading = next;
     },

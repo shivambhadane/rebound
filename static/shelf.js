@@ -1,5 +1,6 @@
 // Turn a file into a book: read its text, have scans read a few at a time, and lay it out as sentences.
 import * as library from "./library.js";
+import { lettersOfScan } from "./scan.js";
 
 const BATCH = 20; // Pages cleaned in one request.
 const BESIDE = 2; // Neighbours sent with them, so repeated headers are recognised.
@@ -145,7 +146,16 @@ export async function pagesOf(book) {
   // In a printed book odd numbers are on the right. Without numbers, the first page inside is on the right.
   const oddRight = await numbering(source);
   const shift = front ? (oddRight === 0 ? 2 : 1) : (oddRight === 1 ? 1 : 0);
-  return { count: source.pageCount, shape: await source.shape(), front, shift, sheet: source.sheet, letters: source.letters };
+  /** A page read as a scan has its words in the picture, so they are looked for there. */
+  const letters = async (number, width, height) => {
+    const { paragraphs } = book.pages[number - 1];
+    if (!paragraphs?.some(({ box }) => box)) return source.letters(number, width, height);
+    return lettersOfScan(paragraphs, await source.sheet(number, width, Math.round(height)), await source.frame(number, width, height));
+  };
+  return {
+    count: source.pageCount, shape: await source.shape(), front, shift, sheet: source.sheet, letters,
+    chapters: await source.chapters().catch(() => []),
+  };
 }
 
 /** Are odd printed numbers on pages at even (0) or odd (1) places in the file, counted from 0? Undefined if it is not clear. */

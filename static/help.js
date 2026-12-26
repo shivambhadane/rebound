@@ -30,17 +30,17 @@ async function saved(mode, run) {
 
 const waiting = new Map(); // Two taps on the same thing make one paid call.
 
-async function ask(path, body) {
+async function ask(path, body, quiet) {
   const key = JSON.stringify([VERSION, path, body]);
   const known = await saved("readonly", (answers) => answers.get(key));
   if (known) return { ...known, saved: true };
   if (!waiting.has(key)) {
-    waiting.set(key, send(path, body, key).finally(() => waiting.delete(key)));
+    waiting.set(key, send(path, body, key, quiet).finally(() => waiting.delete(key)));
   }
   return { ...(await waiting.get(key)), saved: false };
 }
 
-async function send(path, body, key) {
+async function send(path, body, key, quiet) {
   let response;
   try {
     response = await fetch(path, {
@@ -52,7 +52,7 @@ async function send(path, body, key) {
     throw new Error("Rebound could not be reached. Check your connection and try again.");
   }
   const answer = await response.json().catch(() => ({}));
-  if (response.status === 401) dispatchEvent(new CustomEvent("rebound-sign-in", { detail: path }));
+  if (response.status === 401 && !quiet) dispatchEvent(new CustomEvent("rebound-sign-in", { detail: path }));
   if (!response.ok) throw new Error(answer.message || "I couldn't get that. Please try again.");
   await saved("readwrite", (answers) => answers.put(answer, key));
   return answer;
@@ -73,6 +73,37 @@ export function help({ action, text, paragraph, language, helpLanguage }) {
 /** { answer } */
 export function translate({ text, language, helpLanguage }) {
   return ask("/api/translate", { text, language, help_language: helpLanguage });
+}
+
+// lines: only what the reader has read. The reader's place decides that, before anything is sent.
+const story = ({ lines, language, helpLanguage }) => ({ lines, language, help_language: helpLanguage });
+
+/** { unsure, points }: the story so far. */
+export const recap = (about) => ask("/api/recap", story(about));
+/** { unsure, answer, line }: line is a place in lines. */
+export const answer = (question, about) => ask("/api/ask", { ...story(about), question });
+/** { unsure, questions: [{ question, answer, line }] } */
+export const questions = (about) => ask("/api/recall", story(about));
+/** { result: "yes" | "partly" | "not_yet" } */
+export const check = (body) => ask("/api/recall/check", body);
+/** { moods }, one for each paragraph. Nobody asked for these, so they never open the sign-in box. */
+export const moods = (paragraphs) => ask("/api/moods", { paragraphs }, true);
+
+/** What was said into the microphone: { heard, language, command }. Never kept. */
+export async function hear(recording, seconds) {
+  const form = new FormData();
+  form.append("seconds", String(Math.ceil(seconds)));
+  form.append("audio", recording, "question");
+  let response;
+  try {
+    response = await fetch("/api/voice", { method: "POST", body: form });
+  } catch {
+    throw new Error("Rebound could not be reached. Check your connection and try again.");
+  }
+  const said = await response.json().catch(() => ({}));
+  if (response.status === 401) dispatchEvent(new CustomEvent("rebound-sign-in", { detail: "/api/voice" }));
+  if (!response.ok) throw new Error(said.message || "I couldn't hear that. Please try again.");
+  return said;
 }
 
 /** Split a sentence into { text, isWord } pieces, so that each word can be tapped. */

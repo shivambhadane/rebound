@@ -8,18 +8,22 @@
   <meta name="theme-color" content="#fbfcf7">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/GoogleSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <!-- Raise every v on this page when a file in static/ changes, so no browser goes on using an old copy. -->
   <script type="importmap">
   { "imports": {
-    "./book.js": "./book.js?v=2",
-    "./entry.js": "./entry.js?v=2",
-    "./help.js": "./help.js?v=2",
-    "./letters.js": "./letters.js?v=2",
-    "./library.js": "./library.js?v=2",
-    "./pdf.js": "./pdf.js?v=2",
-    "./shelf.js": "./shelf.js?v=2",
-    "./shelves.js": "./shelves.js?v=2"
+    "./book.js": "./book.js?v=3",
+    "./entry.js": "./entry.js?v=3",
+    "./help.js": "./help.js?v=3",
+    "./letters.js": "./letters.js?v=3",
+    "./library.js": "./library.js?v=3",
+    "./listen.js": "./listen.js?v=3",
+    "./menu.js": "./menu.js?v=3",
+    "./pdf.js": "./pdf.js?v=3",
+    "./scan.js": "./scan.js?v=3",
+    "./shelf.js": "./shelf.js?v=3",
+    "./shelves.js": "./shelves.js?v=3",
+    "./story.js": "./story.js?v=3"
   } }
   </script>
 </head>
@@ -93,7 +97,7 @@
       <section id="read" class="split">
         <div>
           <h2>Tap the word that stopped you.</h2>
-          <p>See what it means in that sentence, in easy words. Or ask for a short summary of the page. You never leave the book.</p>
+          <p>See what it means in that sentence, in easy words and in your language. Or ask the book a question. It answers only from what you have read, so it never spoils the story.</p>
         </div>
         <div class="examples">
           <div>
@@ -110,15 +114,15 @@
       <section id="listen">
         <h2>Now close your eyes.</h2>
         <div>
-          <p>A storyteller reads the page aloud. The line being spoken lights up, and the pages turn by themselves.</p>
-          <p>Start from any sentence, pause with the Space key, and carry on when you are ready.</p>
+          <p>A storyteller reads the page aloud, slower in the sad parts and quicker in the tense ones. The line being spoken lights up, and the pages turn by themselves.</p>
+          <p>Eyes-free mode needs no screen. Tap to pause, swipe to move, or hold and ask, “What has happened so far?”</p>
         </div>
       </section>
 
       <section id="remember" class="split">
         <div>
           <h2>Keep the story with you.</h2>
-          <p>Your notes, bookmarks and highlights stay in one list, and every book opens where you stopped.</p>
+          <p>Your notes, highlights, bookmarks and saved words stay in one list. After a break, Rebound can catch you up, or ask three small questions to help you remember.</p>
         </div>
         <ul>
           <li>“Read this book aloud.”</li>
@@ -170,6 +174,14 @@
               <label><input type="radio" name="language" value="en-IN" checked><span>English</span></label>
               <label><input type="radio" name="language" value="hi-IN"><span>Hindi</span></label>
               <label><input type="radio" name="language" value="mr-IN"><span>Marathi</span></label>
+              <label><input type="radio" name="language" value="bn-IN"><span>Bengali</span></label>
+              <label><input type="radio" name="language" value="gu-IN"><span>Gujarati</span></label>
+              <label><input type="radio" name="language" value="kn-IN"><span>Kannada</span></label>
+              <label><input type="radio" name="language" value="ml-IN"><span>Malayalam</span></label>
+              <label><input type="radio" name="language" value="od-IN"><span>Odia</span></label>
+              <label><input type="radio" name="language" value="pa-IN"><span>Punjabi</span></label>
+              <label><input type="radio" name="language" value="ta-IN"><span>Tamil</span></label>
+              <label><input type="radio" name="language" value="te-IN"><span>Telugu</span></label>
             </div>
           </fieldset>
           <button class="main-button" id="add-button">Add to my library</button>
@@ -226,10 +238,17 @@
 
   <!-- Read and listen -->
   <div id="reader" hidden>
+    <div id="skips">
+      <button id="skip" class="main-button">Skip to the book</button>
+      <button class="main-button open-eyes">Listen without looking</button>
+    </div>
     <header>
       <a href="#" class="brand" aria-label="Rebound: home">Rebound</a>
       <a href="#library" id="to-library">Library</a>
       <div id="book-name"><p id="book-title"></p><p id="book-left"></p></div>
+      <button id="bookmark" aria-pressed="false"><svg viewBox="0 0 14 20" aria-hidden="true"><path d="M1 1h12v18l-6-5-6 5z"/></svg><span>Bookmark</span></button>
+      <button class="open-eyes wide-only">Eyes-free</button>
+      <button class="full wide-only" aria-keyshortcuts="F">Full screen</button>
       <button id="original-button" aria-expanded="false" aria-controls="original">Original</button>
       <button id="help-button" aria-expanded="false" aria-controls="help">Help</button>
     </header>
@@ -237,7 +256,8 @@
       <div id="room">
         <div class="tiles" aria-hidden="true"></div>
         <p id="book-notice" class="card" hidden></p>
-        <button id="page-signs" hidden></button>
+        <p id="toast" aria-hidden="true" hidden></p>
+        <button id="go-back" class="main-button" hidden></button>
         <div id="spread">
           <figure id="original" hidden>
             <img id="original-image" alt="">
@@ -255,7 +275,7 @@
         </div>
         <div id="phone-pages">
           <button class="round turn-back" aria-label="Previous page">‹</button>
-          <button class="line-button paper-sound"></button>
+          <button class="line-button more">More</button>
           <button class="line-button speed"></button>
           <button class="round turn-on" aria-label="Next page">›</button>
         </div>
@@ -263,17 +283,25 @@
       <aside id="help" aria-label="Help with this page" tabindex="-1">
         <div class="tabs" role="group" aria-label="What to show">
           <button data-tab="word" aria-pressed="true">Word</button>
-          <button data-tab="page" aria-pressed="false">This page</button>
+          <button data-tab="story" aria-pressed="false">Story</button>
+          <button data-tab="find" aria-pressed="false">Find</button>
           <button data-tab="marks" aria-pressed="false">Notes</button>
         </div>
+        <div id="note-box" class="card" hidden>
+          <label for="note-text">Your note on this line</label>
+          <p id="note-line" class="quote"></p>
+          <textarea id="note-text" rows="4" maxlength="5000"></textarea>
+          <button id="note-done" class="main-button">Done</button>
+        </div>
         <div id="panel"></div>
-        <div id="page-notes" hidden></div>
         <div id="tools">
           <div role="group" aria-labelledby="line-name">
             <p id="line-name">This line</p>
             <button class="line-button" data-ask="explain" data-size="line">Explain</button>
             <button class="line-button" data-ask="simplify" data-size="line">Make simpler</button>
             <button class="line-button" data-ask="translate" data-size="line">Translate</button>
+            <button class="line-button" id="mark">Highlight</button>
+            <button class="line-button" id="write">Note</button>
           </div>
           <div role="group" aria-labelledby="paragraph-name">
             <p id="paragraph-name">This paragraph</p>
@@ -285,11 +313,6 @@
         <label id="help-in">Help in
           <select id="help-language"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option><option value="bn-IN">Bengali</option><option value="gu-IN">Gujarati</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="od-IN">Odia</option><option value="pa-IN">Punjabi</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option></select>
         </label>
-        <div id="keep" role="group" aria-label="Keep something from this page">
-          <button id="mark" class="line-button">Highlight line</button>
-          <button id="bookmark" class="line-button">Bookmark page</button>
-          <button id="write" class="line-button">Write a note</button>
-        </div>
         <button id="help-close" class="line-button">Close help</button>
       </aside>
     </main>
@@ -312,14 +335,69 @@
           <button data-choice="candle"><i></i>Candle</button>
           <button data-choice="moon"><i></i>Moonlight</button>
         </div>
-        <button class="line-button paper-sound"></button>
         <button class="line-button speed"></button>
         <button class="line-button view"></button>
         <button id="smaller" class="round" aria-label="Smaller text">A−</button>
         <button id="larger" class="round" aria-label="Larger text">A+</button>
+        <button class="line-button more">More</button>
       </div>
     </footer>
   </div>
+
+  <!-- Opens beside a word, a line or a bookmark -->
+  <div id="menu" role="group" hidden></div>
+
+  <!-- Eyes-free mode: the whole screen is one button. -->
+  <dialog id="eyes" aria-label="Listen without looking">
+    <button id="eyes-big" aria-describedby="eyes-text">
+      <span id="eyes-state">Paused</span>
+      <span id="eyes-text"></span>
+    </button>
+    <div id="eyes-keys" role="group" aria-label="The same by button">
+      <button data-does="back">Back</button>
+      <button data-does="repeat">Repeat</button>
+      <button data-does="next">Next</button>
+      <button data-does="where">Where am I?</button>
+      <button id="eyes-ask">Ask</button>
+      <button data-does="help">Help</button>
+      <button data-does="leave">Leave</button>
+    </div>
+  </dialog>
+
+  <dialog id="more" aria-labelledby="more-title">
+    <h2 id="more-title" tabindex="-1" autofocus>More</h2>
+    <div class="phone-only row-of">
+      <button class="line-button open-eyes">Eyes-free</button>
+      <button class="line-button full">Full screen</button>
+      <button class="line-button zoom-in">Closer</button>
+      <button class="line-button zoom-out">Further away</button>
+    </div>
+    <label class="choice" for="voice"><span>Voice<small>Your device’s voice is free and works offline.</small></span>
+      <select id="voice"><option value="story">Storyteller</option><option value="device">This device</option></select></label>
+    <label class="choice" for="sleep"><span>Sleep timer<small>Reading stops at the end of a sentence.</small></span>
+      <select id="sleep"><option value="">Off</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="chapter">End of this chapter</option></select></label>
+    <label class="choice"><span>Storyteller moods<small>Slower in sad parts, quicker in tense ones.</small></span><input type="checkbox" role="switch" id="moods"></label>
+    <label class="choice" id="sound-choice"><span>Sound of the pages</span><input type="checkbox" role="switch" id="sound"></label>
+    <label class="choice"><span>Single-key shortcuts<small>Turn off if they clash with your screen reader or voice control.</small></span><input type="checkbox" role="switch" id="keys"></label>
+    <details id="shortcuts">
+      <summary>Keyboard shortcuts</summary>
+      <dl>
+        <div><dt>Space</dt><dd>Listen or pause</dd></div>
+        <div><dt>← →</dt><dd>Turn the page. On a sentence: move by sentence</dd></div>
+        <div><dt>Shift + ← →</dt><dd>On a sentence: choose a word</dd></div>
+        <div><dt>Enter</dt><dd>On a sentence: listen from here</dd></div>
+        <div><dt>M</dt><dd>Meaning of the chosen word</dd></div>
+        <div><dt>H, N, B</dt><dd>Highlight, note, bookmark</dd></div>
+        <div><dt>X, S, C</dt><dd>Explain the line, summarise the page, catch me up</dd></div>
+        <div><dt>R, W</dt><dd>Repeat the sentence, where am I?</dd></div>
+        <div><dt>+ −</dt><dd>Faster, slower</dd></div>
+        <div><dt>Hold V</dt><dd>Speak to the book</dd></div>
+        <div><dt>F, E</dt><dd>Full screen, eyes-free mode</dd></div>
+        <div><dt>?</dt><dd>This list</dd></div>
+      </dl>
+    </details>
+    <button class="main-button" id="more-close">Done</button>
+  </dialog>
 
   <dialog id="reset" aria-labelledby="reset-title" aria-describedby="reset-text">
     <h2 id="reset-title" tabindex="-1" autofocus>Reset this book?</h2>
@@ -360,7 +438,7 @@
   </dialog>
 
   <noscript><p>Rebound needs JavaScript to show and narrate your book.</p></noscript>
-  <script src="app.js?v=2" type="module"></script>
-  <script src="home.js?v=2" type="module"></script>
+  <script src="app.js?v=3" type="module"></script>
+  <script src="home.js?v=3" type="module"></script>
 </body>
 </html>
