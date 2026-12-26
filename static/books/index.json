@@ -1,0 +1,65 @@
+[
+ {
+  "id": "sample",
+  "title": "The Book Under the Lamp",
+  "author": "Sample story",
+  "language": "en-IN",
+  "file": "sample/story.json",
+  "pages": 1,
+  "letters": 615
+ },
+ {
+  "id": "as-a-man-thinketh",
+  "title": "As a Man Thinketh",
+  "author": "James Allen",
+  "language": "en-IN",
+  "pages": 29,
+  "letters": 43571,
+  "file": "books/as-a-man-thinketh.json"
+ },
+ {
+  "id": "24-hours-a-day",
+  "title": "How to Live on 24 Hours a Day",
+  "author": "Arnold Bennett",
+  "language": "en-IN",
+  "pages": 43,
+  "letters": 61334,
+  "file": "books/24-hours-a-day.json"
+ },
+ {
+  "id": "getting-rich",
+  "title": "The Science of Getting Rich",
+  "author": "Wallace D. Wattles",
+  "language": "en-IN",
+  "pages": 80,
+  "letters": 119782,
+  "file": "books/getting-rich.json"
+ },
+ {
+  "id": "the-prince",
+  "title": "The Prince",
+  "author": "Niccolò Machiavelli",
+  "language": "en-IN",
+  "pages": 123,
+  "letters": 180039,
+  "file": "books/the-prince.json"
+ },
+ {
+  "id": "idgah",
+  "title": "ईदगाह",
+  "author": "प्रेमचंद",
+  "language": "hi-IN",
+  "pages": 14,
+  "letters": 23465,
+  "file": "books/idgah.json"
+ },
+ {
+  "id": "manu-baba",
+  "title": "मनू बाबा",
+  "author": "साने गुरुजी",
+  "language": "mr-IN",
+  "pages": 61,
+  "letters": 94527,
+  "file": "books/manu-baba.json"
+ }
+]
