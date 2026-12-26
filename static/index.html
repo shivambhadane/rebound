@@ -8,7 +8,20 @@
   <meta name="theme-color" content="#fbfcf7">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/GoogleSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
+  <!-- Raise every v on this page when a file in static/ changes, so no browser goes on using an old copy. -->
+  <script type="importmap">
+  { "imports": {
+    "./book.js": "./book.js?v=2",
+    "./entry.js": "./entry.js?v=2",
+    "./help.js": "./help.js?v=2",
+    "./letters.js": "./letters.js?v=2",
+    "./library.js": "./library.js?v=2",
+    "./pdf.js": "./pdf.js?v=2",
+    "./shelf.js": "./shelf.js?v=2",
+    "./shelves.js": "./shelves.js?v=2"
+  } }
+  </script>
 </head>
 <body>
   <p id="announce" class="hidden-text" role="status"></p>
@@ -18,8 +31,9 @@
     <header>
       <span class="brand">Rebound</span>
       <nav aria-label="Main">
-        <a href="#how">How it works</a><a href="#read">Read</a><a href="#listen">Listen</a><a href="#remember">Remember</a>
+        <a href="#how">How it works</a><a href="#read">Read</a><a href="#listen">Listen</a><a href="#remember">Remember</a><a href="#library">Library</a>
       </nav>
+      <button class="account" hidden></button>
       <a class="main-button" href="#add">Add your PDF</a>
     </header>
     <main>
@@ -28,6 +42,7 @@
         <p>Not everyone can buy every book. Rebound gives your soft copies real pages, warm light and a storyteller’s voice, so you want to keep reading.</p>
         <div class="row">
           <a class="main-button" href="#sample">Open the sample story</a>
+          <a class="line-button" href="#library">Browse the library</a>
           <a class="line-button" href="#add">Add your own PDF</a>
         </div>
       </section>
@@ -103,7 +118,7 @@
       <section id="remember" class="split">
         <div>
           <h2>Keep the story with you.</h2>
-          <p>Your highlights stay in one list, and the book opens where you stopped.</p>
+          <p>Your notes, bookmarks and highlights stay in one list, and every book opens where you stopped.</p>
         </div>
         <ul>
           <li>“Read this book aloud.”</li>
@@ -126,7 +141,7 @@
 
   <!-- Add a book -->
   <div id="add" class="plain" hidden>
-    <header><a href="#" class="brand" aria-label="Rebound: home">Rebound</a></header>
+    <header><a href="#" class="brand" aria-label="Rebound: home">Rebound</a><button class="account" hidden></button></header>
     <main class="halves">
       <section class="pitch">
         <h1 tabindex="-1">Turn your PDF into a book.</h1>
@@ -135,21 +150,20 @@
           <li>Pick the language it is written in.</li>
           <li>Open it, turn the pages, or just listen.</li>
         </ol>
-        <a class="line-button" href="#sample">Open the sample story instead</a>
-        <section id="shelf" aria-labelledby="shelf-title" hidden>
-          <h2 id="shelf-title">Your books</h2>
-          <ul id="shelf-list"></ul>
-        </section>
+        <div class="ways">
+          <a class="line-button" href="#library">Your library</a>
+          <a class="line-button" href="#sample">Open the sample story instead</a>
+        </div>
       </section>
       <section class="form-side">
         <form id="add-form" class="card" novalidate>
           <label class="field" for="file">PDF or photo</label>
           <div class="drop" id="drop">
-            <p>Drop a file here, or choose one</p>
-            <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            <p>Drop files here, or choose them</p>
+            <input type="file" id="file" name="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                    aria-describedby="file-help">
           </div>
-          <p class="note" id="file-help">PDF, JPG or PNG, up to 100 MB. It stays in this browser.</p>
+          <p class="note" id="file-help">PDF, JPG or PNG, up to 100 MB each. Choose as many as you like in one language. They stay in this browser.</p>
           <fieldset>
             <legend class="field">What language is the book in?</legend>
             <div class="choices">
@@ -158,11 +172,43 @@
               <label><input type="radio" name="language" value="mr-IN"><span>Marathi</span></label>
             </div>
           </fieldset>
-          <button class="main-button" id="add-button">Open as a book</button>
+          <button class="main-button" id="add-button">Add to my library</button>
           <p id="add-error" class="error" role="alert"></p>
           <p class="note">Use books you have the right to use. Pictures of scanned pages, and lines you ask to hear or explain, are sent to Sarvam.</p>
         </form>
       </section>
+    </main>
+  </div>
+
+  <!-- Every book, and how far you are in it -->
+  <div id="library" class="plain" hidden>
+    <header>
+      <a href="#" class="brand" aria-label="Rebound: home">Rebound</a>
+      <button class="account" hidden></button>
+      <a class="main-button" href="#add">Add a book</a>
+    </header>
+    <main>
+      <div class="library-top">
+        <div class="library-name">
+          <h1 id="library-title" tabindex="-1">Your library</h1>
+          <p id="library-sum"></p>
+        </div>
+        <section id="go-on" aria-labelledby="go-on-name" hidden>
+          <div id="go-on-cover"></div>
+          <div>
+            <h2 id="go-on-name"></h2>
+            <p id="go-on-title"></p>
+            <p id="go-on-text"></p>
+            <a class="main-button" id="go-on-link" aria-describedby="go-on-title"></a>
+          </div>
+        </section>
+      </div>
+      <div id="views" role="group" aria-label="Which books to show"></div>
+      <p id="filling" role="status"></p>
+      <p id="library-empty" role="status"></p>
+      <ul id="volumes" aria-label="Books"></ul>
+      <div id="all-notes"></div>
+      <p class="note">Your books, notes and progress stay in this browser. They are not on your other devices.</p>
     </main>
   </div>
 
@@ -174,6 +220,7 @@
       <p id="wait-text"></p>
       <progress id="wait-bar" aria-label="Scan progress"></progress>
       <a class="main-button" id="wait-again" href="#add" hidden>Add another file</a>
+      <a class="line-button" id="wait-library" href="#library" hidden>Open your library</a>
     </main>
   </div>
 
@@ -181,7 +228,8 @@
   <div id="reader" hidden>
     <header>
       <a href="#" class="brand" aria-label="Rebound: home">Rebound</a>
-      <p id="book-title"></p>
+      <a href="#library" id="to-library">Library</a>
+      <div id="book-name"><p id="book-title"></p><p id="book-left"></p></div>
       <button id="original-button" aria-expanded="false" aria-controls="original">Original</button>
       <button id="help-button" aria-expanded="false" aria-controls="help">Help</button>
     </header>
@@ -189,6 +237,7 @@
       <div id="room">
         <div class="tiles" aria-hidden="true"></div>
         <p id="book-notice" class="card" hidden></p>
+        <button id="page-signs" hidden></button>
         <div id="spread">
           <figure id="original" hidden>
             <img id="original-image" alt="">
@@ -215,9 +264,10 @@
         <div class="tabs" role="group" aria-label="What to show">
           <button data-tab="word" aria-pressed="true">Word</button>
           <button data-tab="page" aria-pressed="false">This page</button>
-          <button data-tab="marks" aria-pressed="false">Highlights</button>
+          <button data-tab="marks" aria-pressed="false">Notes</button>
         </div>
         <div id="panel"></div>
+        <div id="page-notes" hidden></div>
         <div id="tools">
           <div role="group" aria-labelledby="line-name">
             <p id="line-name">This line</p>
@@ -235,7 +285,11 @@
         <label id="help-in">Help in
           <select id="help-language"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option><option value="bn-IN">Bengali</option><option value="gu-IN">Gujarati</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="od-IN">Odia</option><option value="pa-IN">Punjabi</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option></select>
         </label>
-        <button id="mark" class="line-button">Highlight line</button>
+        <div id="keep" role="group" aria-label="Keep something from this page">
+          <button id="mark" class="line-button">Highlight line</button>
+          <button id="bookmark" class="line-button">Bookmark page</button>
+          <button id="write" class="line-button">Write a note</button>
+        </div>
         <button id="help-close" class="line-button">Close help</button>
       </aside>
     </main>
@@ -247,6 +301,7 @@
         <button id="play" class="main-button" aria-keyshortcuts="Space">Listen</button>
         <div id="steps" role="group" aria-label="Sentences on these pages"></div>
         <button id="phone-size" class="line-button">Text size</button>
+        <button id="phone-view" class="line-button view"></button>
         <button class="line-button turn-on">Next page</button>
       </div>
       <div class="row" id="looks">
@@ -259,14 +314,53 @@
         </div>
         <button class="line-button paper-sound"></button>
         <button class="line-button speed"></button>
+        <button class="line-button view"></button>
         <button id="smaller" class="round" aria-label="Smaller text">A−</button>
         <button id="larger" class="round" aria-label="Larger text">A+</button>
       </div>
     </footer>
   </div>
 
+  <dialog id="reset" aria-labelledby="reset-title" aria-describedby="reset-text">
+    <h2 id="reset-title" tabindex="-1" autofocus>Reset this book?</h2>
+    <p id="reset-text"></p>
+    <div>
+      <button class="main-button" value="keep" id="reset-keep">Start again, keep my notes</button>
+      <button class="line-button" value="all" id="reset-all">Erase my notes too</button>
+      <button class="line-button" value="">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Two ways in. Opens when something costs money and nobody is signed in. -->
+  <dialog id="entry" aria-labelledby="entry-title">
+    <h2 id="entry-title" tabindex="-1" autofocus>Welcome to Rebound</h2>
+    <div id="entry-choose">
+      <p>Anyone can read text PDFs, and read or hear the sample story. Word meanings, scans and new narration need one of these.</p>
+      <section id="entry-google" aria-labelledby="reader-title">
+        <h3 id="reader-title">Readers</h3>
+        <div id="google-button"></div>
+        <p class="note">We do not keep your name or email. Your books stay in this browser.</p>
+      </section>
+      <section id="entry-judge" aria-labelledby="judge-title">
+        <h3 id="judge-title">Hackathon judges</h3>
+        <form id="judge-form">
+          <label for="judge-code">Judge code</label>
+          <div><input id="judge-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200">
+          <button class="main-button">Open as a judge</button></div>
+        </form>
+      </section>
+      <p id="entry-closed" hidden>Sign-in is not set up here yet. You can still read text PDFs and the sample story.</p>
+      <p id="entry-error" class="error" role="alert"></p>
+      <button class="line-button entry-close">Not now</button>
+    </div>
+    <div id="entry-done" hidden>
+      <p id="entry-done-text"></p>
+      <button class="main-button entry-close" id="entry-continue">Continue</button>
+    </div>
+  </dialog>
+
   <noscript><p>Rebound needs JavaScript to show and narrate your book.</p></noscript>
-  <script src="app.js" type="module"></script>
-  <script src="home.js" type="module"></script>
+  <script src="app.js?v=2" type="module"></script>
+  <script src="home.js?v=2" type="module"></script>
 </body>
 </html>

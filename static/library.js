@@ -70,7 +70,24 @@ export async function all() {
 
 /** Narration stays: another book may share a sentence, and clips are small. */
 export async function remove(id) {
-  await Promise.all([erase("books", id), erase("files", id)]);
+  await Promise.all([erase("books", id), erase("files", id), erase("clips", coverKey(id))]);
+  try { localStorage.removeItem(`rebound:${id}`); } catch { /* As below. */ }
+}
+
+/** A small picture of the front of a book. It lives beside the clips, so older libraries need no change. */
+const coverKey = (id) => `cover 3 ${id}`; // 3: empty edges are cut off.
+export const saveCover = (id, picture) => write("clips", coverKey(id), picture);
+export const cover = (id) => read("clips", coverKey(id));
+
+/**
+ * Small things to remember: the settings, and for each book { place, marks, bookmarks, notes, share, left, done }.
+ * Private windows may refuse; reading still works.
+ */
+export function remember(key, value) {
+  try { localStorage.setItem(`rebound:${key}`, JSON.stringify(value)); return true; } catch { return false; }
+}
+export function recall(key) {
+  try { return JSON.parse(localStorage.getItem(`rebound:${key}`)); } catch { return null; }
 }
 
 /** The same file in the same language is the same book, so its place and scanned pages are found again. */

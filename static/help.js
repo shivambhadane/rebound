@@ -52,6 +52,7 @@ async function send(path, body, key) {
     throw new Error("Rebound could not be reached. Check your connection and try again.");
   }
   const answer = await response.json().catch(() => ({}));
+  if (response.status === 401) dispatchEvent(new CustomEvent("rebound-sign-in", { detail: path }));
   if (!response.ok) throw new Error(answer.message || "I couldn't get that. Please try again.");
   await saved("readwrite", (answers) => answers.put(answer, key));
   return answer;
