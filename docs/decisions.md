@@ -4,6 +4,19 @@ Newest first. Add a row when a choice would be hard to guess from the code.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 26 Dec | Files carry a version number in their address | Brave kept an old copy of the book after a refresh, so the owner saw the old design |
+| 26 Dec | Reset asks whether to keep the notes | Starting again is common, and losing notes by surprise is not acceptable |
+| 26 Dec | An added book shows the PDF's own pages, not our setting of its text | A reader wants the book they added: its fonts, pictures and page order |
+| 26 Dec | Large text stays, one button away | A small page is hard to read on a phone or with weak eyes, and scans can be tapped only there |
+| 26 Dec | Odd printed numbers go on the right | That is how books are printed; without this, some books opened back to front |
+| 26 Dec | Sign-in is on hold until after 29 December | Judges should get in at once; it can be switched on later with one setting |
+| 26 Dec | The owner's PDFs in `book/` fill the library only on their own computer | They are in copyright, so they must never reach the public site |
+| 26 Dec | Only out-of-copyright books come with Rebound | A public site may not share books that are still in copyright |
+| 26 Dec | The library needs no sign-in, and notes stay in the browser | Reading free books should need no account, and the server stores no private notes |
+| 26 Dec | A book's name comes from the title stored in the file, then from its first heading | The first large words were often the author or "Contents" |
+| 25 Dec | Judges get a private link and readers use Google; both only when something costs money | Judges must not meet a sign-up form, and strangers must not spend the credits |
+| 25 Dec | Google directly, without a sign-in company or a list of users | It is free, adds one library, and leaves nothing personal to look after |
+| 25 Dec | Readers can use at most 60% of a day's money | A busy day must not lock the judges out |
 | 25 Dec | A small online counter holds the daily limits, the one exception to "no database" | Vercel cannot remember what each visitor has used. It holds only counts |
 | 25 Dec | If the counter fails, paid calls stop | A broken counter must not spend the credits; the sample still works |
 | 25 Dec | A word no longer shows "why" | The reason was often weak or invented, and asking for it made the model get stuck |

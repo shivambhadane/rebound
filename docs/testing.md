@@ -1,6 +1,6 @@
 # Testing
 
-As of 25 Dec 2026, all 70 automated tests pass. They use simulated Sarvam replies and cost nothing.
+As of 25 Dec 2026, all 86 automated tests pass. They use simulated Sarvam replies and cost nothing.
 
 ## Run the tests
 
@@ -35,15 +35,24 @@ To test by hand, start the server with `REBOUND_TEST=1 .venv/bin/uvicorn app:app
 | 200-page book in the 3D book | Opened in 1.4 seconds alone and 3.4 seconds with five other browser tests running; each turn takes about 9 ms of work |
 | Text contrast in the 3D book | Measured on screenshots: nine tenths of the text is at least 5.2:1 in Candle and 6.2:1 or better in the other lights |
 | Line and paragraph help, hearing answers, speed | 16 checks pass with simulated replies, on desktop and at phone size |
+| Free books, no sign-in, many files at once | 20 checks pass on a public-style server: all six books open, listening and word help need no account, ten real PDFs were added together in 28 seconds, and one bad file does not stop the others |
+| Library, notes and bookmarks in Chrome | 30 checks pass: statuses, time left, notes that stay with their lines after a new text size, keyboard, rename, remove, and phone size |
+| Reset, and new versions, in Brave and Chrome | 15 checks pass: reset with and without notes, by keyboard and at phone width; a browser holding an old copy shows the new book after one refresh; a tab opened before a change loads itself again |
+| Sign-in in Chrome | 20 checks pass with pretend Google answers: judge link, wrong code, Google success and failure, sign out, and a phone where the waiting book opens by itself |
 | Landing page in Chrome | 16 checks pass: links, lights, steps, sample story, Back button, button sizes and phone width |
+| Real pages: finding the words | On ten real PDFs (about 2,670 pages with text), 99.98% of the words of one book were found on the page and 100% in the other nine |
+| Real pages: taps | 24 taps across two pages each found the word under the pointer |
+| Real pages in Chrome | 21 checks pass: page order, cover, highlights, notes, voice, picture pages, large text and back, and phone size. The file and library checks pass in both views |
+| Real pages: speed | A 768-page book opens in 0.8 seconds; pages turn at 60 frames a second, with 2 slow frames in 8 turns |
 | Saved 4-page English book in the new reader | All 119 sentences are laid out, across 13 page turns; a turn starts in under 0.1 seconds |
 
 Not tried yet: a real phone (only phone size and touch in Chrome), Safari, Firefox and a screen reader.
 
-Not tried yet: photos taken with a phone, old printed books, old Hindi or Marathi fonts, and a real online counter for the limits.
+Not tried yet: photos taken with a phone, old printed books, old Hindi or Marathi fonts, real Google sign-in, and a real online counter for the limits.
 
 ## Known faults
 
+- On scanned pages the voice plays, but the sentence is not marked on the page and words cannot be tapped. Large text does both.
 - Numbered lists can split after the number.
 - Help in Hindi for a Marathi book sometimes comes back partly in Marathi.
 - The "simpler" word can be wrong. For कल meaning yesterday, it gave परसों.

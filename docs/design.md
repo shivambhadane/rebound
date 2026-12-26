@@ -15,7 +15,7 @@ The approved screens, colours and sizes are in [design/co/design-reference](desi
 | Amber | The sentence being read now |
 | Lights | Morning window, Afternoon shade, Evening lamp, Candle, Moonlight |
 
-No paper is pure white, in any light.
+No paper is pure white, in any light. Real pages keep their own colours, and the light falls on them as on paper.
 
 ## Rules for every screen
 
@@ -40,15 +40,20 @@ No paper is pure white, in any light.
 - [x] Progress and failure
 - [x] Reader: a real 3D book on a desk, one page at a time on a phone
 - [x] Page turn, with buttons, keys, dragging and swiping
-- [x] Five lights and text size
+- [x] The PDF's own pages in the book, with its own cover, shape and thickness
+- [x] Five lights, and a large-text view with a text size
 - [x] Help for a word and the pages on show
 - [x] Highlights
 - [x] Clean page beside its original
 - [x] Help for a line or paragraph, and the language of the help
 - [x] Landing page
-- [x] Sample story to read (its voice is not recorded yet)
+- [x] Sample story to read and hear
+- [x] Sign-in window for judges and readers (switched off)
+- [x] Free books in the library from the first visit
+- [x] Library: statuses, time left, and all notes in one place. It runs from edge to edge, in lined cells like the landing page, and the last row is filled by "Add another book"
+- [x] Bookmarks, and a note on each page
 - [ ] Eyes-free screen
-- [ ] Notes and saved words
+- [ ] Saved words
 - [ ] Recall questions (not designed yet)
 
 The reader now follows [design/rebound-real-book.html](design/rebound-real-book.html). It replaces the flat page turn and the framed book in the design README. The framed book is still used when 3D cannot start.
@@ -59,6 +64,7 @@ The reader now follows [design/rebound-real-book.html](design/rebound-real-book.
 | --- | --- |
 | The spoken sentence is also underlined | Colour is never the only sign |
 | Phones have round page buttons and a Help button | The picture had no way to turn a page or open help |
-| "Original" is in the header, where "Eyes-free mode" will also go | Eyes-free mode is not built, and a dead button would mislead |
+| "Original" is in the header only in large text | The real pages are the original |
+| The desk is plain wood, with no pencil, and the camera is nearly above the book | The first version looked like a toy and bent the page out of shape |
 | On short laptop screens the book is 420px tall at least, not 610px | The controls stay close to the page |
 | The landing page leaves out asking questions, mood in the voice, eyes-free mode and recall questions | They are not built. Add each one back when it works |
