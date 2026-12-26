@@ -17,11 +17,13 @@ log = logging.getLogger("rebound.limits")
 
 INDIA = timezone(timedelta(hours=5, minutes=30))
 TWO_DAYS = 2 * 24 * 60 * 60
-# For each visitor, each day.
+# For each reader, each day.
 VISITOR = {"scan": 6, "speech": 15_000, "help": 200, "translate": 10_000}  # Pages, letters, questions, letters.
 # What one of each costs, in thousandths of a rupee, before GST.
 PRICE = {"scan": 500, "speech": 2, "help": 20, "translate": 2}
 DAY_RUPEES = 100  # For everyone together.
+READERS_SHARE = 0.6  # Readers stop here, so there is always something left for judges.
+JUDGE_TIMES = 3  # A judge may use this many times a reader's limit.
 REACHED = {
     "scan": "You have reached today's limit for reading scanned pages. Pages with real text still open.",
     "speech": "You have reached today's limit for new narration. Lines you have already heard still play.",
@@ -74,21 +76,24 @@ def _count(changes: dict[str, int]) -> tuple[bool, list[int]]:
         raise LimitReached(PAUSED) from None
 
 
-def visitor_code(address: str, day: str) -> str:
-    """Tells visitors apart for one day, without keeping their address."""
+def visitor_code(visitor: str, day: str) -> str:
+    """Tells visitors apart for one day, without keeping who they are."""
     secret = os.getenv("SARVAM_API_KEY", "").encode()
-    return hmac.new(secret, f"{day} {address}".encode(), hashlib.sha256).hexdigest()[:16]
+    return hmac.new(secret, f"{day} {visitor}".encode(), hashlib.sha256).hexdigest()[:16]
 
 
 @contextmanager
-def spend(kind: str, amount: int, address: str):
-    """Allow a paid call, or raise LimitReached. A call that fails is given back."""
+def spend(kind: str, amount: int, visitor: str, judge: bool | None = None):
+    """Allow a paid call, or raise LimitReached. A call that fails is given back.
+
+    judge is None while sign-in is off: then nobody can be told apart as a judge, so nothing is held back for them.
+    """
     if os.getenv("REBOUND_PAID", "").lower() == "off":
         raise LimitReached(PAUSED)
     day = f"{datetime.now(INDIA):%Y-%m-%d}"
     changes = {f"rebound:{day}:all": amount * PRICE[kind]}
     if is_public():
-        changes[f"rebound:{day}:{kind}:{visitor_code(address, day)}"] = amount
+        changes[f"rebound:{day}:{kind}:{visitor_code(visitor, day)}"] = amount
 
     def give_back() -> None:
         try:
@@ -98,9 +103,12 @@ def spend(kind: str, amount: int, address: str):
 
     off, totals = _count(changes)
     message = ""
-    if off or totals[0] > float(os.getenv("REBOUND_DAY_RUPEES") or DAY_RUPEES) * 1000:
+    most = float(os.getenv("REBOUND_DAY_RUPEES") or DAY_RUPEES) * 1000
+    if is_public() and judge is False:
+        most *= READERS_SHARE
+    if off or totals[0] > most:
         message = PAUSED
-    elif len(totals) > 1 and totals[1] > VISITOR[kind]:
+    elif len(totals) > 1 and totals[1] > VISITOR[kind] * (JUDGE_TIMES if judge else 1):
         message = REACHED[kind]
     if message:
         give_back()

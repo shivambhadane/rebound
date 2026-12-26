@@ -17,6 +17,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
+import access
 import limits
 import sarvam
 import text
@@ -67,7 +68,12 @@ async def show_bad_request(_: Request, __: RequestValidationError):
 async def add_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    # Ask before using a kept copy, or a browser can mix old and new files of the app. Unchanged files are not sent again.
+    response.headers.setdefault("Cache-Control", "no-cache")
+    # Google's sign-in must be told which site it is on. On a laptop without https it needs the looser rule.
+    response.headers["Referrer-Policy"] = (
+        "strict-origin-when-cross-origin" if limits.is_public() else "no-referrer-when-downgrade"
+    )
     return response
 
 
@@ -116,6 +122,9 @@ def check_help(body: HelpRequest | TranslateRequest) -> None:
         raise Problem(400, "Please choose a word or some text first.")
 
 
+SIGN_IN = "Sign in to use this. You can read text PDFs, and read or hear the sample story, without it."
+
+
 def address_of(request: Request) -> str:
     # Vercel sets this header itself, so a visitor cannot choose it. Elsewhere it could be made up.
     if os.getenv("VERCEL"):
@@ -127,8 +136,14 @@ def paid(request: Request, kind: str, amount: int, call, *args):
     """Make a Sarvam call within the limits, turning failures into reader messages."""
     if not sarvam.has_key():
         raise Problem(503, "This is not set up on this server yet: it needs a Sarvam API key.")
+    who, judge = address_of(request), None
+    if access.is_on():
+        visitor = access.read(request.cookies.get(access.COOKIE))
+        if not visitor:
+            raise Problem(401, SIGN_IN)
+        who, judge = ".".join(visitor), visitor.kind == "judge"
     try:
-        with limits.spend(kind, amount, address_of(request)):
+        with limits.spend(kind, amount, who, judge):
             return call(*args)
     except limits.LimitReached as reached:
         raise Problem(429, str(reached)) from None
@@ -242,6 +257,80 @@ def speak(body: SpeechRequest, request: Request):
         raise Problem(400, "There are no words to read in this line.")
     clip = paid(request, "speech", len(body.text), sarvam.speak, body.text, body.language)
     return Response(clip, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+
+class SignIn(BaseModel):
+    code: str = Field("", max_length=200)
+    credential: str = Field("", max_length=5_000)
+
+
+@app.get("/api/session")
+def session(request: Request):
+    """What this visitor may do, and how they can sign in."""
+    visitor = access.read(request.cookies.get(access.COOKIE))
+    return JSONResponse(
+        {
+            "needed": access.is_on(),
+            "kind": visitor.kind if visitor else "",
+            "google": access.google_client(),
+            "judges": bool(access.judge_code()),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/session")
+def sign_in(body: SignIn):
+    """A judge's code, or Google's signed answer."""
+    if not sarvam.has_key():
+        raise Problem(503, "This is not set up on this server yet: it needs a Sarvam API key.")
+    if body.credential:
+        try:
+            visitor = access.as_google(body.credential)
+        except ConnectionError:
+            raise Problem(502, "Google could not be reached. Please try again.") from None
+        if not visitor:
+            raise Problem(401, "Google could not sign you in. Please try again.")
+    else:
+        visitor = access.as_judge(body.code)
+        if not visitor:
+            raise Problem(401, "That judge code did not work. Check it, or open the judge link again.")
+    response = JSONResponse({"kind": visitor.kind})
+    response.set_cookie(
+        access.COOKIE, access.ticket(visitor), max_age=access.LASTS, path="/api", httponly=True, samesite="lax",
+        secure=limits.is_public(),
+    )
+    return response
+
+
+@app.delete("/api/session", status_code=204)
+def sign_out():
+    response = Response(status_code=204)
+    response.delete_cookie(access.COOKIE, path="/api")
+    return response
+
+
+# The owner's own PDFs. On their computer they go into the library by themselves; a public server never offers them.
+OWN_BOOKS = Path(__file__).parent / "book"
+
+
+def own_books() -> list[Path]:
+    if limits.is_public() or not OWN_BOOKS.is_dir():
+        return []
+    return sorted(path for path in OWN_BOOKS.iterdir() if path.suffix.lower() == ".pdf" and path.is_file())
+
+
+@app.get("/api/own-books")
+def list_own_books():
+    return JSONResponse([path.name for path in own_books()], headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/own-books/{number}")
+def get_own_book(number: int):
+    books = own_books()
+    if not 0 <= number < len(books):
+        raise Problem(404, "This book is not here.")
+    return Response(books[number].read_bytes(), media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 
 if os.getenv("REBOUND_TEST") == "1":

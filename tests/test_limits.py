@@ -2,6 +2,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+import access
 import app as rebound
 import limits
 import sarvam
@@ -38,24 +39,34 @@ def redis(monkeypatch):
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "test")
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "client")
+    monkeypatch.setenv("JUDGE_CODE", "a-long-judge-code")
     monkeypatch.setattr(sarvam, "speak", lambda *_: b"mp3")
     return TestClient(rebound.app)
 
 
-def say(client, letters=600, visitor="1.1.1.1"):
-    return client.post("/api/speech", json={"text": "a" * letters, "language": "en-IN"}, headers={"x-forwarded-for": visitor})
+def say(client, letters=600, visitor="asha", kind="google"):
+    cookie = access.ticket(access.Visitor(kind, visitor))
+    return client.post("/api/speech", json={"text": "a" * letters, "language": "en-IN"},
+                       headers={"cookie": f"{access.COOKIE}={cookie}"})
 
 
 def test_a_visitor_stops_at_the_limit_and_others_go_on(client, redis):
     assert [say(client).status_code for _ in range(26)] == [200] * 25 + [429]
     assert "already heard still play" in say(client).json()["message"]
-    assert say(client, visitor="2.2.2.2").status_code == 200
-    assert not any("1.1.1.1" in key for key in redis.data)
+    assert say(client, visitor="ravi").status_code == 200
+    assert not any("asha" in key for key in redis.data)
 
 
 def test_everyone_stops_at_the_daily_total(client, redis, monkeypatch):
-    monkeypatch.setenv("REBOUND_DAY_RUPEES", "2")
-    assert [say(client, 500, f"1.1.1.{n}").status_code for n in range(3)] == [200, 200, 429]
+    monkeypatch.setenv("REBOUND_DAY_RUPEES", "5")
+    assert [say(client, 500, f"reader{n}").status_code for n in range(4)] == [200, 200, 200, 429]
+    # Some of the day's money is kept for judges.
+    assert [say(client, 500, f"judge{n}", "judge").status_code for n in range(3)] == [200, 200, 429]
+
+
+def test_a_judge_has_more(client, redis):
+    assert [say(client, visitor="j", kind="judge").status_code for _ in range(76)] == [200] * 75 + [429]
 
 
 @pytest.mark.parametrize("how", ["switch", "setting", "counter down", "no counter"])
