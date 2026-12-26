@@ -1,13 +1,18 @@
 // The real book: paper that bends, on a desk, in one of five lights. Drawn with WebGL2.
 // It started as docs/design/rebound-real-book.html. app.js gives it sentences and hears about turns and taps.
 //
+// Pages come in two kinds. A book with a file shows the file's own pages, one for one, exactly as they are
+// ("exact"). A book without one, or in large text, has its story set in type here.
+//
 // Openings are counted from the cover: 0 is the closed book, 1 shows page 0 on the right,
 // 2 shows pages 1 and 2, and so on. Pages are counted from 0.
+import { findWords } from "./letters.js";
 
 const LIGHTS = {
   morning: {
     name: "Morning window",
     paper: "#f7f0e1",
+    white: "#fdfaf3",
     ink: "#2b2520",
     mark: "#f2d98a",
     pen: "#b9cf95",
@@ -21,6 +26,7 @@ const LIGHTS = {
   shade: {
     name: "Afternoon shade",
     paper: "#f1e6d2",
+    white: "#faf6ec",
     ink: "#2b2520",
     mark: "#eacb7c",
     pen: "#b4c98c",
@@ -34,6 +40,7 @@ const LIGHTS = {
   lamp: {
     name: "Evening lamp",
     paper: "#ebd7b4",
+    white: "#fbf3e2",
     ink: "#2e2218",
     mark: "#ddb45f",
     pen: "#a9c07c",
@@ -47,6 +54,7 @@ const LIGHTS = {
   candle: {
     name: "Candle",
     paper: "#cfa873",
+    white: "#f8ead0",
     ink: "#120904",
     mark: "#e3be7a",
     pen: "#a3ad5f",
@@ -60,6 +68,7 @@ const LIGHTS = {
   moon: {
     name: "Moonlight",
     paper: "#23262b",
+    white: "#c2bfb4",
     ink: "#d8cbb4",
     mark: "#5a4a2a",
     pen: "#35503f",
@@ -80,17 +89,18 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const W = 100,
-  H = 128,
   BOARD = 1.1,
-  RIM = 2.2,
-  THICK = 14; // sizes in "book units": one page is 100 wide
+  RIM = 1.5; // sizes in "book units": one page is 100 wide
+let H = 128, // the height of a page, which follows the shape of the PDF
+  THICK = 14; // all the pages together, which follows how many there are
 const TIME = 1150; // one page turn, in milliseconds
 const COLS = 40,
   ROWS = 14; // how finely the paper bends
 const LEFT = 11.5,
   RIGHT = W - 11.5,
   TOP = 17,
-  BOTTOM = H - 14; // where the text may go
+  TYPED = 128, // the height of a page we set in type ourselves
+  BOTTOM = TYPED - 14; // where the text may go
 const FACE = "Tiro, Georgia, serif";
 const NO_PICK = new Float32Array(4);
 
@@ -146,17 +156,17 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`;
 /* The desk is drawn once into a picture when the page opens. */
 const WOOD = `in vec2 q; out vec4 o; ${NOISE}
-void main(){ vec2 p=q*vec2(640.,320.); float row=floor(p.y/64.), id=h21(vec2(row,3.7)); float off=id*400.; float len=floor((p.x+off)/420.); id=h21(vec2(row,len));
-  vec2 g=vec2((p.x+off)*.011+id*31., p.y*.085+id*17.); g.y+=(fbm(g*vec2(1.3,.8)+id*9.)-.5)*2.6;
-  float ring=abs(fract(g.y*1.15+fbm(g*vec2(.9,.4))*1.7)-.5)*2.; ring=smoothstep(.05,.95,ring);
-  float fine=fbm(vec2(p.x*.09+id*50.,p.y*3.1)), pore=smoothstep(.66,.8,vn(vec2(p.x*.16+id*70.,p.y*4.6)));
-  vec3 a=vec3(.115,.047,.018), b=vec3(.33,.157,.066); vec3 c=mix(a,b,ring*.55+fine*.5); c*=.82+.36*id; c=mix(c,c*.42,pore*.55);
-  float e=min(mod(p.y,64.),64.-mod(p.y,64.)); float jx=mod(p.x+off,420.); e=min(e,min(jx,420.-jx)); float seam=smoothstep(.0,.9,e); c*=mix(.2,1.,seam);
-  o=vec4(pow(c,vec3(1./2.2)), clamp(.35+.4*fine-.3*pore,0.,1.)*seam); }`;
+void main(){ vec2 p=q*vec2(640.,320.)+vec2(0.,23.); float row=floor(p.y/118.), id=h21(vec2(row,3.7)), off=id*400.;
+  vec2 at=vec2(p.x+off,p.y+id*90.); float bend=fbm(vec2(at.x*.0055,at.y*.021)+id*9.);
+  float v=at.y*.075+bend*5.2, ring=fract(v); ring=smoothstep(0.,.86,ring)*(1.-smoothstep(.90,1.,ring)); ring=mix(.35,ring,.35+.65*vn(vec2(floor(v)*3.1,at.x*.004)));
+  float fibre=vn(vec2(at.x*.11,at.y*6.5))*.6+vn(vec2(at.x*.3,at.y*13.))*.4, pore=smoothstep(.74,.92,vn(vec2(at.x*.17,at.y*8.5)+31.))*(.35+.65*ring), cloud=fbm(at*vec2(.006,.016)+5.);
+  vec3 a=vec3(.335,.196,.108), b=vec3(.170,.088,.044); vec3 c=mix(a,b,ring*.62+cloud*.30); c*=.86+.26*fibre; c*=1.-.38*pore; c*=.92+.16*id;
+  float e=min(mod(p.y,118.),118.-mod(p.y,118.)); c*=mix(.55,1.,smoothstep(.0,.35,e));
+  o=vec4(pow(c,vec3(1./2.2)), clamp(.35+.4*fibre-.2*pore,0.,1.)); }`;
 const VS = `in vec3 P; in vec3 N; in vec2 T; uniform mat4 VP, SP; uniform mat4 M; out vec3 w, n; out vec2 t; out vec4 s;
 void main(){ vec4 q=M*vec4(P,1.); w=q.xyz; n=mat3(M)*N; t=T; s=SP*(q+vec4(normalize(mat3(M)*N)*.0,0.)); gl_Position=VP*q; }`;
 const FS = `in vec3 w, n; in vec2 t; in vec4 s; out vec4 o;
-uniform int mat; uniform vec3 eye, sun, sunCol, sky, paper, ink, mark; uniform float wood, pool, time, taps, kind, flatness, lift; uniform vec2 poolAt;
+uniform int mat; uniform vec3 eye, sun, sunCol, sky, paper, white, ink, mark, cloth; uniform vec4 foot; uniform float exact, tall, thick; uniform float wood, pool, time, taps, kind, flatness, lift; uniform vec2 poolAt;
 uniform sampler2D A, B, desk, shade; uniform vec4 lines[24]; uniform int nLines; uniform vec3 pen; uniform vec4 pick; uniform float sweep;
 ${NOISE}
 float occl(vec3 nn){
@@ -168,34 +178,41 @@ float occl(vec3 nn){
   return v/taps; }
 float mask(vec3 p){                                  // the shape of the light: a window, leaves, or a lamp's pool
   vec2 q=p.xy-sun.xy/sun.z*p.z; float m=1.;
-  if(kind==1.||kind==4.){ vec2 g=mat2(.94,-.34,.34,.94)*(q+vec2(28.+2.*sin(time*.12),6.)); vec2 b=smoothstep(vec2(-4.),vec2(4.),vec2(102.,120.)-abs(g)); float bars=smoothstep(2.,6.5,abs(g.x))*smoothstep(2.,6.5,abs(abs(g.y)-40.)); m=mix(kind==1.?.40:.30,1.,b.x*b.y*bars); }
-  if(kind==2.){ vec2 g=q*.026+vec2(.22*sin(time*.5),.12*sin(time*.37)); float l=fbm(g+.35*vec2(sin(time*.3+g.y*2.),0.)); m=mix(.52,1.,smoothstep(.40,.56,l)); }
+  if(kind==1.||kind==4.){ vec2 g=mat2(.94,-.34,.34,.94)*(q+vec2(28.+2.*sin(time*.12),6.)); vec2 b=smoothstep(vec2(-9.),vec2(9.),vec2(102.,120.)-abs(g)); float bars=smoothstep(-1.,9.,abs(g.x))*smoothstep(-1.,9.,abs(abs(g.y)-40.)); m=mix(kind==1.?.60:.56,1.,b.x*b.y*bars); }
+  if(kind==2.){ vec2 g=q*.026+vec2(.22*sin(time*.5),.12*sin(time*.37)); float l=fbm(g+.35*vec2(sin(time*.3+g.y*2.),0.)); m=mix(.66,1.,smoothstep(.38,.60,l)); }
   float d=length((q-poolAt)*vec2(1.,1.12)); m*=mix(1.,.14+.86*exp(-d*d/(pool>1.2?21000.:pool>.8?34000.:52000.)),clamp(pool,0.,1.));
   return m; }
 void main(){
   vec3 nn=normalize(n); bool front=gl_FrontFacing; if(mat==1&&!front) nn=-nn; vec3 V=normalize(eye-w); vec3 c; float gloss=0., power=30., ao=1., thru=0.; 
   if(mat==0){ vec4 k=texture(desk,w.xy/vec2(640.,320.)+.5); c=pow(k.rgb,vec3(2.2))*wood; gloss=.34*k.a; power=38.; vec2 e=vec2(.5,0.); nn=normalize(vec3((k.a-.5)*.05,(k.a-.5)*.09,1.)); 
-    vec2 b=max(abs(w.xy)-vec2(102.,66.),0.); }
+    vec2 b=max(max(foot.xy-w.xy,w.xy-foot.zw),0.); float near=length(b); ao=1.-.50*exp(-near/2.6)-.26*exp(-near/13.); }
   else if(mat==1){
-    vec2 uv=front?t:vec2(1.-t.x,t.y); vec2 page=front?texture(A,uv,-.7).rg:texture(B,uv,-.7).rg; float m=page.x; float back=front?texture(B,vec2(1.-t.x,t.y),2.5).r:texture(A,vec2(t.x,t.y),2.5).r;
-    vec2 f=vec2(uv.x*100.,uv.y*128.); float fib=fbm(f*vec2(1.1,1.5))-.5, tooth=vn(f*7.)-.5; c=paper*(1.+fib*.08+tooth*.04);
+    vec2 uv=front?t:vec2(1.-t.x,t.y); vec2 f=vec2(uv.x*100.,uv.y*tall); float fib=fbm(f*vec2(1.1,1.5))-.5, tooth=vn(f*7.)-.5, back, m=0.;
+    vec3 seen=front?texture(A,uv,-.8).rgb:texture(B,uv,-.8).rgb, other=front?textureLod(B,vec2(1.-t.x,t.y),3.5).rgb:textureLod(A,t,3.5).rgb;
     float hl=0., un=0., run=0., tot=0.; for(int i=0;i<nLines;i++) tot+=lines[i].z-lines[i].x;
-    for(int i=0;i<nLines;i++){ vec4 r=lines[i]; float len=r.z-r.x; if(uv.y>r.y&&uv.y<r.w){ float to=r.x+clamp(sweep*tot-run,0.,len); float in_=smoothstep(r.x-.004,r.x,uv.x)*(1.-smoothstep(to-.012,to+.001,uv.x)); hl=max(hl,in_); un=max(un,in_*step(r.w-.0095,uv.y)*step(uv.y,r.w-.0062)); } run+=len; }
-    bool here=flatness>2.5?!front:flatness>1.5?front:flatness>.5; if(here){ c=mix(c,mark*(1.+fib*.13),hl*.92); m=max(m,un); }
-    c=mix(c,pen*(1.+fib*.13),page.y*.88);
-    c=mix(c,ink,pow(m,.6)); if(here&&uv.x>pick.x&&uv.x<pick.z&&uv.y>pick.y&&uv.y<pick.w) c=vec3(.0103,.1714,.8070); float sp=t.x*100.; ao=1.-.55*exp(-sp/2.4)*(1.-.6*lift)-.20*exp(-sp/10.)*(1.-lift);
-    vec2 ed=min(uv,1.-uv)*vec2(100.,128.); ao*=1.-.10*exp(-min(ed.x,ed.y)/.7); nn=normalize(nn+vec3(fib*.10,tooth*.07,0.)); gloss=.018; power=9.; thru=1.; c*=mix(1.,1.-back*.10,lift); }
-  else if(mat==2){ float m=t.x>=0.?texture(A,t).r:0.; vec2 f=w.xy*3.6; float wv=sin(f.x*3.14159)*sin(f.y*3.14159), sl=fbm(w.xy*.5); vec3 cl=vec3(.013,.015,.052)*(1.+.42*wv+.7*(sl-.5)); c=mix(cl,vec3(.80,.50,.14),m); nn=normalize(nn+vec3(.10*cos(f.x*3.14159),.10*cos(f.y*3.14159),0.)*(1.-m)); gloss=mix(.022,.7,m); power=mix(14.,22.,m); }
-  else if(mat==3){ float y=t.y*THICKNESS; float ln=.5+.5*sin(y*34.+vn(vec2(t.x*2.,y*6.))*3.); c=paper*(.60+.30*ln+.12*(vn(vec2(t.x*1.5,y*20.))-.5)); ao=.55+.45*smoothstep(0.,1.4,y); }
-  else { c=t.x<.5?vec3(.70,.33,.02):t.x<1.5?vec3(.62,.40,.22):t.x<2.5?vec3(.02):t.x<3.5?vec3(.45,.45,.47):vec3(.55,.13,.13); gloss=t.x>2.5&&t.x<3.5?.6:.22; power=40.; }
+    for(int i=0;i<nLines;i++){ vec4 r=lines[i]; float len=r.z-r.x; if(uv.y>r.y&&uv.y<r.w){ float to=r.x+clamp(sweep*tot-run,0.,len); float in_=smoothstep(r.x-.004,r.x,uv.x)*(1.-smoothstep(to-.012,to+.001,uv.x)); hl=max(hl,in_); un=max(un,in_*step(r.w-.0055,uv.y)*step(uv.y,r.w-.0022)); } run+=len; }
+    bool here=flatness>2.5?!front:flatness>1.5?front:flatness>.5; if(!here){ hl=0.; un=0.; }
+    if(exact>.5){                                     // the PDF's own page: its colours, printed on our paper
+      vec3 print=pow(seen,vec3(2.2)); c=white*(1.+fib*.035+tooth*.02)*print; back=1.-dot(other,vec3(.3,.59,.11));
+      c*=mix(vec3(1.),vec3(1.,.80,.30),hl*.85); c=mix(c,vec3(.10,.05,.02),un*.85); }
+    else {
+      m=seen.r; back=other.r; c=paper*(1.+fib*.06+tooth*.03);
+      c=mix(c,mark*(1.+fib*.13),hl*.92); m=max(m,un); c=mix(c,pen*(1.+fib*.13),seen.g*.88); c=mix(c,ink,pow(m,.6)); }
+    if(here&&uv.x>pick.x&&uv.x<pick.z&&uv.y>pick.y&&uv.y<pick.w) c=vec3(.0103,.1714,.8070);
+    float sp=t.x*100.; ao=1.-.40*exp(-sp/2.2)*(1.-.6*lift)-.20*exp(-sp/9.)*(1.-lift);
+    vec2 ed=min(uv,1.-uv)*vec2(100.,tall); ao*=1.-.08*exp(-min(ed.x,ed.y)/.5); nn=normalize(nn+vec3(fib*.06,tooth*.04,0.)); gloss=.014; power=9.; thru=1.; c*=mix(1.,1.-back*.10,lift); }
+  else if(mat==2){ float m=t.x>=0.?texture(A,t).r:0.; vec2 f=w.xy*3.6; float wv=sin(f.x*3.14159)*sin(f.y*3.14159), sl=fbm(w.xy*.5); vec3 cl=cloth*(1.+.42*wv+.7*(sl-.5)); c=mix(cl,vec3(.80,.50,.14),m); nn=normalize(nn+vec3(.10*cos(f.x*3.14159),.10*cos(f.y*3.14159),0.)*(1.-m)); gloss=mix(.022,.7,m); power=mix(14.,22.,m); }
+  else if(mat==5){                                    // a printed cover: the book's own first page, on card
+    c=t.x>=0.?pow(texture(A,t,-.6).rgb,vec3(2.2)):cloth; float gr=t.x>=0.?exp(-pow((t.x-.052)/.011,2.)):0.; c*=.90*(1.-.42*gr); nn=normalize(nn+vec3((t.x-.052)*gr*14.,0.,0.)); gloss=.09; power=26.; }
+  else if(mat==3){ float y=t.y*thick; float ln=vn(vec2(t.x*.25,y*13.)), thin=vn(vec2(t.x*.6+9.,y*31.)); c=mix(paper,white,exact)*(.66+.22*ln+.14*thin); ao=.50+.50*smoothstep(0.,1.6,y); }
   float d=dot(nn,sun), sh=d>-.05?occl(nn):0., m=mask(w), wrap=mat==1?clamp((d+.12)/1.12,0.,1.):max(d,0.);
   float flick=kind==3.?1.+.05*sin(time*11.)*sin(time*4.3)+.03*sin(time*23.):1.;
   float amb=kind==4.?.34:.36; vec3 L=sky*amb*ao*(.62+.38*nn.z)*mix(1.,.55+.45*m,clamp(pool,0.,1.))+sunCol*(1.-amb)/sun.z*wrap*sh*m*flick*mix(ao,1.,.35);
   if(thru>0.&&lift>0.) L+=sunCol*vec3(.95,.62,.34)*.34*max(-d,0.)*m*lift;
   vec3 hv=normalize(sun+V); float spec=pow(max(dot(nn,hv),0.),power)*gloss*sh*m; float fr=pow(1.-max(dot(nn,V),0.),5.);
-  vec3 col=c*L*(kind==4.&&mat==1?1.55:1.16)+spec*sunCol*(mat==0?.55:1.)+fr*sky*gloss*.10*m;
+  vec3 col=c*L*(kind==4.&&mat==1&&exact<.5?1.55:1.16)+spec*sunCol*(mat==0?.55:1.)+fr*sky*gloss*.10*m;
   vec2 v=gl_FragCoord.xy; col=max(col,0.); col=col/(1.+max(max(col.r,max(col.g,col.b))-.92,0.)*.9);
-  o=vec4(pow(col,vec3(1./2.2))+(h21(gl_FragCoord.xy*.7)-.5)/255.,1.); }`.replace("THICKNESS", THICK.toFixed(1));
+  o=vec4(pow(col,vec3(1./2.2))+(h21(gl_FragCoord.xy*.7)-.5)/255.,1.); }`;
 function program(gl, vs, fs) {
   const p = gl.createProgram();
   [
@@ -263,106 +280,46 @@ export function createBook(view, on) {
       }
     return i;
   };
-  function box(x0, x1, y0, y1, z0, z1, art) {
-    // art: 'top' or 'none' puts the cover picture on that face
+  /** A slab with its two outer corners rounded, as covers have. art puts the cover picture on top. */
+  function slab(x0, x1, y0, y1, z0, z1, round, art) {
     const v = [],
       i = [],
-      f = (p, n, t) => {
-        const b = v.length / 8;
-        p.forEach((q, k) => v.push(...q, ...n, ...(t ? t[k] : [-1, -1])));
-        i.push(b, b + 1, b + 2, b, b + 2, b + 3);
-      };
-    f(
-      [
-        [x0, y0, z1],
-        [x1, y0, z1],
-        [x1, y1, z1],
-        [x0, y1, z1],
-      ],
-      [0, 0, 1],
-      art === "top"
-        ? [
-            [0, 1],
-            [1, 1],
-            [1, 0],
-            [0, 0],
-          ]
-        : null,
-    );
-    f(
-      [
-        [x0, y1, z0],
-        [x1, y1, z0],
-        [x1, y0, z0],
-        [x0, y0, z0],
-      ],
-      [0, 0, -1],
-    );
-    f(
-      [
-        [x0, y0, z0],
-        [x1, y0, z0],
-        [x1, y0, z1],
-        [x0, y0, z1],
-      ],
-      [0, -1, 0],
-    );
-    f(
-      [
-        [x1, y1, z0],
-        [x0, y1, z0],
-        [x0, y1, z1],
-        [x1, y1, z1],
-      ],
-      [0, 1, 0],
-    );
-    f(
-      [
-        [x1, y0, z0],
-        [x1, y1, z0],
-        [x1, y1, z1],
-        [x1, y0, z1],
-      ],
-      [1, 0, 0],
-    );
-    f(
-      [
-        [x0, y1, z0],
-        [x0, y0, z0],
-        [x0, y0, z1],
-        [x0, y1, z1],
-      ],
-      [-1, 0, 0],
-    );
+      rim = [
+        [x0, y0],
+        ...[0, 1, 2, 3, 4, 5, 6].map((k) => [x1 - round + round * Math.sin((k * Math.PI) / 12), y0 + round - round * Math.cos((k * Math.PI) / 12)]),
+        ...[6, 5, 4, 3, 2, 1, 0].map((k) => [x1 - round + round * Math.sin((k * Math.PI) / 12), y1 - round + round * Math.cos((k * Math.PI) / 12)]),
+        [x0, y1],
+      ];
+    for (const [z, up] of [
+      [z1, 1],
+      [z0, -1],
+    ]) {
+      const b = v.length / 8;
+      for (const [x, y] of rim) v.push(x, y, z, 0, 0, up, ...(art && up > 0 ? [(x - x0) / (x1 - x0), (y1 - y) / (y1 - y0)] : [-1, -1]));
+      for (let k = 1; k < rim.length - 1; k++) i.push(b, b + (up > 0 ? k : k + 1), b + (up > 0 ? k + 1 : k));
+    }
+    rim.forEach(([ax, ay], k) => {
+      const [bx, by] = rim[(k + 1) % rim.length],
+        far = Math.hypot(bx - ax, by - ay) || 1,
+        n = [(by - ay) / far, (ax - bx) / far, 0],
+        b = v.length / 8;
+      v.push(ax, ay, z0, ...n, -1, -1, bx, by, z0, ...n, -1, -1, bx, by, z1, ...n, -1, -1, ax, ay, z1, ...n, -1, -1);
+      i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    });
     return shape(new Float32Array(v), i);
   }
-  function pencil() {
-    const v = [],
-      i = [],
-      S = 6,
-      R = 1.9,
-      ring = (x, r, c, nx) => {
-        for (let k = 0; k <= S * 2; k++) {
-          const a = (Math.floor(k / 2 + 0.5) * 6.2832) / S,
-            m = ((Math.floor((k + 0) / 2) + 0.5) * 6.2832) / S - (k % 2 ? 0 : 0);
-          v.push(x, r * Math.cos(a), r * Math.sin(a) + R, nx, Math.cos(m), Math.sin(m), c, 0);
-        }
-      };
-    const seg = (x0, r0, x1, r1, c) => {
-      const b = v.length / 8,
-        n = (r0 - r1) / Math.max(0.01, x1 - x0);
-      ring(x0, r0, c, n);
-      ring(x1, r1, c, n);
-      const m = S * 2 + 1;
-      for (let k = 0; k < S * 2; k++) i.push(b + k, b + k + m, b + k + 1, b + k + 1, b + k + m, b + k + m + 1);
-    };
-    seg(-48, R, 34, R, 0);
-    seg(34, R, 41, 0.6, 1);
-    seg(41, 0.6, 43.4, 0.05, 2);
-    seg(-54, R * 1.04, -48, R * 1.04, 3);
-    seg(-60, R * 0.96, -54, R * 0.96, 4);
-    seg(-60.01, 0.01, -60, R * 0.96, 4);
-    return shape(new Float32Array(v), i);
+  /** The covers, cut to the shape of this book. */
+  function bind() {
+    for (const old of [S.boardR, S.lid, S.spine])
+      if (old) {
+        gl.deleteVertexArray(old.vao);
+        gl.deleteBuffer(old.vb);
+      }
+    const y0 = -H / 2 - RIM,
+      y1 = H / 2 + RIM;
+    S.boardR = slab(0, W + RIM, y0, y1, 0, BOARD, 1.6);
+    S.lid = slab(0, W + RIM, y0, y1, 0, BOARD, 1.6, true);
+    S.spine = slab(-1.4, 0, y0, y1, 0, 1, 0.01);
   }
   let S = {};
   function build() {
@@ -382,12 +339,7 @@ export function createBook(view, on) {
       ]),
       [0, 1, 2, 0, 2, 3],
     );
-    S.pencil = pencil();
-    const y0 = -H / 2 - RIM,
-      y1 = H / 2 + RIM;
-    S.boardR = box(0, W + RIM, y0, y1, 0, BOARD);
-    S.lid = box(0, W + RIM, y0, y1, 0, BOARD, "top");
-    S.spine = box(-1.6, 0, y0, y1, 0, 1);
+    bind();
     const g = gridIndex(COLS, ROWS),
       blank = new Float32Array((COLS + 1) * (ROWS + 1) * 8);
     S.L = shape(blank, g);
@@ -423,8 +375,9 @@ export function createBook(view, on) {
       }
       return { t, f, w, h };
     };
-    const wt = target(2048, 1024);
-    gl.viewport(0, 0, 2048, 1024);
+    const fineness = soft ? 2048 : 4096,
+      wt = target(fineness, fineness / 2);
+    gl.viewport(0, 0, fineness, fineness / 2);
     gl.useProgram(wd.p);
     gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(S.quad.vao);
@@ -438,6 +391,10 @@ export function createBook(view, on) {
     tex.none = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex.none);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    tex.blank = gl.createTexture(); // paper with nothing on it, or not drawn yet
+    gl.bindTexture(gl.TEXTURE_2D, tex.blank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   }
   const sharp = gl && gl.getExtension("EXT_texture_filter_anisotropic");
@@ -455,6 +412,9 @@ export function createBook(view, on) {
   let pages = []; // { words, source }, one for each page
   let where = []; // for each sentence: { leaf, end, parts }
   let size = 5.4; // type size, in book units
+  let file = null; // for exact pages: { count, front, sheet, letters }, or null for pages set in type
+  let first = 0; // the first page inside the covers: 1 when page 1 of the file is the front cover
+  let shift = 0; // the page on the right of the first opening, so that odd printed numbers fall on the right
   const ruler = document.createElement("canvas").getContext("2d"),
     widths = new Map();
   function widthOf(text) {
@@ -574,6 +534,39 @@ export function createBook(view, on) {
     }
   }
 
+  /** The file's own pages, one for one. Their words are found later, near the reader. */
+  function followFile() {
+    const before = pages;
+    pages = Array.from({ length: file.count }, (_, source) => ({ words: [], source, parts: [] }));
+    where = [];
+    for (const { index, source, last: end = source, sentences } of story.blocks)
+      for (const { position, text, source: own = source, pieces = [{ source: own, from: 0 }] } of sentences) {
+        if (position === null) {
+          for (let n = source; n <= end; n++) (pages[n].notes ??= new Set()).add(index);
+          continue;
+        }
+        pieces.forEach(({ source: n, from }, at) => pages[n].parts.push({ i: position, text, from, to: pieces[at + 1]?.from }));
+        where[position] = {
+          leaf: pieces[0].source,
+          end: pieces.at(-1).source,
+          parts: pieces.slice(1).map((part) => ({ leaf: part.source, share: part.from / text.length })),
+        };
+      }
+    pages.forEach((page, n) => (page.runs = before[n]?.runs)); // The letters of a page never move.
+    pages.forEach(findOn);
+  }
+  const FINE = 1000; // letters are placed on paper this wide, then scaled to book units
+  function findOn(page) {
+    if (!page.runs || !page.parts) return;
+    page.words = findWords(page.runs, page.parts, widthOf).map((word) => ({
+      ...word,
+      x: (word.x * W) / FINE,
+      y: (word.y * W) / FINE,
+      w: (word.w * W) / FINE,
+      fs: (word.fs * W) / FINE,
+    }));
+  }
+
   /* ===== Setting the type. Pages near the reader are set ahead of time, so turning never has to wait. ===== */
   const set = new Map(); // page number, 'cover' or 'end' -> { t: picture, ... }
   let marks = new Set(),
@@ -589,13 +582,64 @@ export function createBook(view, on) {
       }
     return [...rows.values()];
   }
+  const pixels = () =>
+    Math.min(
+      file ? 2816 : 2048,
+      Math.max(1024, Math.round((cam.scale * H * (file ? 1.7 : 1.5) * Math.min(2, devicePixelRatio || 1)) / 128) * 128),
+    );
+  function keep(n, canvas, px, made = {}) {
+    const t = set.get(n)?.t || gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, file ? 4 : 1);
+    if (file) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    smoothTex();
+    const kept = { t, px, stamp, ...made };
+    set.set(n, kept);
+    return kept;
+  }
+  const fresh = (n) => set.get(n)?.px === pixels() && set.get(n).stamp === stamp;
+  /** Put a page of the file on the paper, with the reader's highlighter over it. */
+  async function printPage(n) {
+    const mine = story,
+      px = pixels(),
+      mark = stamp,
+      wide = Math.round((px * W) / H),
+      page = pages[n];
+    if (!page.runs) {
+      page.runs = await mine.file.letters(n + 1, FINE, (FINE * H) / W).catch(() => []);
+      if (story !== mine) return pages[n] && (pages[n].runs ??= page.runs);
+      if (pages[n] !== page) pages[n].runs = page.runs;
+      findOn(pages[n]);
+    }
+    const canvas = await mine.file.sheet(n + 1, wide, px);
+    if (story !== mine || !shown) return;
+    const g = canvas.getContext("2d"),
+      k = px / H;
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = "#d2e88f";
+    for (const i of new Set(pages[n].words.map((word) => word.i)))
+      if (marks.has(i))
+        for (const r of rowsOf(n, i)) g.fillRect((r.from - 0.5) * k, (r.y - r.fs * 0.84) * k, (r.to - r.from + 1) * k, r.fs * 1.12 * k);
+    keep(n, canvas, px, { stamp: mark });
+  }
   function setPage(n) {
-    const px = Math.min(
-        2048,
-        Math.max(1024, Math.round((cam.scale * H * 1.5 * Math.min(2, devicePixelRatio || 1)) / 128) * 128),
-      ),
+    const px = pixels(),
       old = set.get(n);
     if (old && old.px === px && old.stamp === stamp) return old;
+    if (n === "cover" && file?.front) {
+      // The first page of the file, filling the board.
+      const c = document.createElement("canvas"),
+        { front } = file,
+        tall = (px * (H + RIM * 2)) / H;
+      c.height = Math.round(tall);
+      c.width = Math.round((px * (W + RIM)) / H);
+      const k = Math.max(c.width / front.width, c.height / front.height);
+      c.getContext("2d").drawImage(front, (c.width - front.width * k) / 2, (c.height - front.height * k) / 2, front.width * k, front.height * k);
+      return keep(n, c, px);
+    }
     const full = n === "cover",
       w = full ? W + RIM : W,
       h = full ? H + RIM * 2 : H,
@@ -631,16 +675,7 @@ export function createBook(view, on) {
       g.textAlign = "center";
       type(String(n + 1), W / 2, H - 6.5, 3.7);
     }
-    const t = old ? old.t : gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, c);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    smoothTex();
-    const made = { t, px, stamp };
-    set.set(n, made);
-    return made;
+    return keep(n, c, px);
   }
   /** The book's own title, as large as fits. */
   function cover(g, k, w, h, type) {
@@ -670,21 +705,42 @@ export function createBook(view, on) {
     g.stroke();
     type("A Rebound edition", m, h - 19, 4.4);
   }
-  const pic = (n) => (n === null || n === undefined || (typeof n === "number" && !pages[n]) ? tex.none : setPage(n).t);
+  const pic = (n) => {
+    if (n === "cover") return setPage(n).t;
+    if (file) return set.get(n)?.t || tex.blank;
+    return n === null || n === undefined || (typeof n === "number" && !pages[n]) ? tex.none : setPage(n).t;
+  };
 
-  let queue = 0;
+  let queue = 0,
+    turnOf = 0; // counts calls, so an older one stops
   /** Set the pages one turn away, a few at a time, and forget the ones far behind. */
   function prepare() {
     clearTimeout(queue);
     const k = goalNow(),
+      mine = ++turnOf,
       near = [k, k + 1, k - 1]
         .flatMap((o) => (o < 0 || o > last ? [] : [leftOf(o), rightOf(o)]))
-        .filter((n) => n === "cover" || n === "end" || pages[n]);
+        .filter((n) => (n === "end" && !file) || n === "cover" || pages[n]);
+    if (!k && !file) near.push(leftOf(1), rightOf(1));
     for (const [n, made] of set)
-      if (typeof n === "number" && (!pages[n] || Math.abs(n - 2 * k) > 10)) {
+      if (typeof n === "number" && (!pages[n] || Math.abs(n - 2 * k - shift) > (file ? 7 : 10))) {
         gl.deleteTexture(made.t);
         set.delete(n);
       }
+    if (file) {
+      queue = setTimeout(async () => {
+        const first = near.filter((n) => n === leftOf(k) || n === rightOf(k));
+        for (const n of near) {
+          // The pages being turned to come first. The rest wait until the paper is still, so it moves smoothly.
+          while (mine === turnOf && air.length && !first.includes(n)) await new Promise((done) => setTimeout(done, 80));
+          if (mine !== turnOf || !shown) return;
+          if (n === "cover") setPage(n);
+          else if (!fresh(n)) await printPage(n).catch(() => {}); // A page that cannot be drawn stays blank.
+          wake();
+        }
+      }, 0);
+      return;
+    }
     const more = () => {
       const n = near.shift();
       if (n === undefined || !shown) return;
@@ -695,8 +751,10 @@ export function createBook(view, on) {
   }
 
   /* ===== The state of the book ===== */
-  const rightOf = (k) => (k === 0 ? "cover" : 2 * k - 2),
-    leftOf = (k) => (k === 0 ? null : k === 1 ? "end" : 2 * k - 3);
+  const rightOf = (k) => (k === 0 ? "cover" : 2 * k - 2 + shift),
+    leftOf = (k) => (k === 0 ? null : 2 * k - 3 + shift < first ? "end" : 2 * k - 3 + shift),
+    openingOf = (leaf) => (leaf < first ? 0 : Math.floor((leaf - shift + 1) / 2) + 1),
+    sideOf = (leaf) => (leaf < first || (leaf - shift) % 2 === 0 ? 1 : -1);
   let last = 1; // the last opening
   let at = 0,
     side = 1,
@@ -734,9 +792,9 @@ export function createBook(view, on) {
           ? []
           : rowsOf(n, now).map((r) => [
               (r.from - 0.7) / W,
-              (r.y - r.fs * 0.98) / H,
+              (r.y - r.fs * (file ? 0.86 : 0.98)) / H,
               (r.to + 0.7) / W,
-              (r.y + r.fs * 0.42) / H,
+              (r.y + r.fs * (file ? 0.34 : 0.42)) / H,
             ]),
     };
     const w =
@@ -746,8 +804,9 @@ export function createBook(view, on) {
           word.i === picked.position && picked.start >= word.start && picked.start < word.start + word.text.length,
       );
     if (w) {
-      const a = widthOf(w.text.slice(0, picked.start - w.start)) * w.fs,
-        b = Math.min(w.w, a + widthOf(picked.word) * w.fs);
+      const each = w.w / (widthOf(w.text) || 1),
+        a = widthOf(w.text.slice(0, picked.start - w.start)) * each,
+        b = Math.min(w.w, a + widthOf(picked.word) * each);
       out.pick = new Float32Array([
         (w.x + a) / W,
         (w.y + w.fs * 0.2) / H,
@@ -771,7 +830,8 @@ export function createBook(view, on) {
     const P = progress(),
       open = air.length && air[0].k === 0 ? ease(air[0].p) : at > 0 || air.length ? 1 : 0,
       f = clamp((P - 1) / Math.max(1, last - 1)),
-      TL = f * (THICK - 3),
+      few = 1.2 * clamp(P - 1), // even early in the book, a few pages lie on the left
+      TL = few + f * (THICK - 3 - few),
       TR = THICK - TL,
       G = mix(TR, Math.min(TR, 0.7 + Math.min(TL, TR) * 0.16), open),
       ds = W / COLS;
@@ -851,7 +911,7 @@ export function createBook(view, on) {
       ds = W / COLS;
     let x = 0,
       z = BOARD + lay.G;
-    const w = (i, X, Y, Z, nx, ny, u, v) => EB.set([X, Y, Z, nx, ny, 0, u, v], i * 8);
+    const w = (i, X, Y, Z, nx, ny, u, v, nz = 0) => EB.set([X, Y, Z, nx, ny, nz, u, v], i * 8);
     for (let c = 0; c <= COLS; c++) {
       if (c) {
         x += Math.cos(rest[c - 1]) * ds;
@@ -865,11 +925,16 @@ export function createBook(view, on) {
       w(c + n * 2, X, H / 2, BOARD, 0, 1, x, 0);
       w(c + n * 3, X, H / 2, BOARD + h - 0.02, 0, 1, x, v);
       if (c === COLS) {
-        const q = n * 4;
-        w(q, X, -H / 2, BOARD, sx, 0, 0, 0);
-        w(q + 1, X, H / 2, BOARD, sx, 0, H, 0);
-        w(q + 2, X, H / 2, BOARD + h - 0.02, sx, 0, H, v);
-        w(q + 3, X, -H / 2, BOARD + h - 0.02, sx, 0, 0, v);
+        // Pages lower down reach further out, so the cut edge slopes and its layers show.
+        const q = n * 4,
+          low = Math.max(x, Math.min(W + 0.5, x + h * 0.45)),
+          out = Math.hypot(h, low - x) || 1,
+          nx = (sx * h) / out,
+          nz = (low - x) / out;
+        w(q, low * sx, -H / 2, BOARD, nx, 0, 0, 0, nz);
+        w(q + 1, low * sx, H / 2, BOARD, nx, 0, H, 0, nz);
+        w(q + 2, X, H / 2, BOARD + h - 0.02, nx, 0, H, v, nz);
+        w(q + 3, X, -H / 2, BOARD + h - 0.02, nx, 0, 0, v, nz);
       }
     }
     put(o, EB);
@@ -929,14 +994,14 @@ export function createBook(view, on) {
 
   /* ===== Camera ===== */
   const cam = { x: 0, scale: 5, dist: 400, vp: null, eye: [0, 0, 0] },
-    TILT = 0.3,
-    FOV = 0.5;
+    TILT = 0.2,
+    FOV = 0.3; // a long lens a little above the book, so pages keep their shape
   function aim() {
     const w = view.clientWidth || 1,
       h = view.clientHeight || 1;
     narrow = w < 820;
-    const wide = narrow ? W * 0.5 + 7 : W + 12,
-      tall = H / 2 + (narrow ? 12 : 15),
+    const wide = narrow ? W * 0.5 + 4 : W + 9,
+      tall = H / 2 + (narrow ? 8 : 9),
       t = Math.tan(FOV / 2);
     cam.dist = Math.max(wide / ((t * w) / h), tall / t) * 1.0 + 8;
     cam.scale = h / (2 * t * cam.dist);
@@ -950,7 +1015,7 @@ export function createBook(view, on) {
     const w = view.clientWidth || 1,
       h = view.clientHeight || 1;
     cam.eye = [cam.x, -Math.sin(TILT) * cam.dist, Math.cos(TILT) * cam.dist];
-    cam.vp = mul(persp(FOV, w / h, 40, 2400), look(cam.eye, [cam.x, -2, 2], [0, 1, 0]));
+    cam.vp = mul(persp(FOV, w / h, 80, 4000), look(cam.eye, [cam.x, 0, 0], [0, 1, 0]));
   }
   const toScreen = (x, y, z) => {
     const m = cam.vp,
@@ -1044,11 +1109,6 @@ export function createBook(view, on) {
 
   /* ===== Drawing ===== */
   const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-    move = (x, y, z, a = 0) => {
-      const c = Math.cos(a),
-        s = Math.sin(a);
-      return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
-    },
     hinge = (a, z) => {
       const c = Math.cos(a),
         s = Math.sin(a);
@@ -1060,6 +1120,7 @@ export function createBook(view, on) {
     clock = 0; // cur = the light on show, blended while it changes
   const asNumbers = (L) => ({
     paper: lin(L.paper),
+    white: lin(L.white),
     ink: lin(L.ink),
     mark: lin(L.mark),
     pen: lin(L.pen),
@@ -1087,18 +1148,20 @@ export function createBook(view, on) {
       list = [],
       cov = air.find((l) => l.k === 0),
       cp = cov ? cov.swing : at > 0 || lo > 0 ? 1 : 0;
+    const none = file ? tex.blank : tex.none,
+      skin = file?.front ? 5 : 2; // a printed cover, or cloth
     const add = (s, m, mt, a, b, x) =>
-      list.push(Object.assign({ s, m, mat: mt, a: a || tex.none, b: b || tex.none, flat: 0, lift: 0, lines: [] }, x));
-    add(S.boardR, I, 2);
+      list.push(Object.assign({ s, m, mat: mt, a: a || none, b: b || none, flat: 0, lift: 0, lines: [] }, x));
+    add(S.boardR, I, skin);
     sheet(S.R, (c) => restR[c], z0, 1);
     stack(S.edgeR, restR, 1, lay.TR);
     add(S.edgeR, I, 3);
     const R = rightOf(hi);
-    add(S.R, I, 1, R === "cover" ? pic(0) : pic(R), null, { flat: 1, ...lit(R) });
+    add(S.R, I, 1, pic(R === "cover" ? rightOf(1) : R), null, { flat: 1, ...lit(R) });
     const ca = Math.PI * cp,
       cz = mix(BOARD + THICK + 0.05, BOARD, ease(cp));
-    add(S.lid, hinge(ca, cz), 2, pic("cover"));
-    add(S.spine, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, mix(THICK + BOARD * 2, 0.7, cp), 0, 0, 0, 0, 1]), 2);
+    add(S.lid, hinge(ca, cz), skin, pic("cover"));
+    add(S.spine, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, mix(THICK + BOARD * 2, 0.7, cp), 0, 0, 0, 0, 1]), skin);
     if (cp > 0.5) {
       const l = Math.PI - ca;
       sheet(S.L, (c) => restL[c] * (cp === 1 ? 1 : 0), cp === 1 ? z0 : 0.06, -1);
@@ -1122,7 +1185,6 @@ export function createBook(view, on) {
         ...litSheet(l.k),
       });
     });
-    add(S.pencil, move(W + 23, -8, 0, 1.38), 4);
 
     const sun = cur.sun,
       sw = 178,
@@ -1151,7 +1213,12 @@ export function createBook(view, on) {
     gl.uniformMatrix4fv(u.VP, false, cam.vp);
     gl.uniformMatrix4fv(u.SP, false, SP);
     gl.uniform3fv(u.eye, cam.eye);
-    ["sun", "sunCol", "sky", "paper", "ink", "mark", "pen"].forEach((k) => gl.uniform3fv(u[k], cur[k]));
+    ["sun", "sunCol", "sky", "paper", "white", "ink", "mark", "pen"].forEach((k) => gl.uniform3fv(u[k], cur[k]));
+    gl.uniform3fv(u.cloth, cloth);
+    gl.uniform4f(u.foot, -(W + RIM) * ease(cp), -H / 2 - RIM, W + RIM, H / 2 + RIM);
+    gl.uniform1f(u.exact, file ? 1 : 0);
+    gl.uniform1f(u.tall, H);
+    gl.uniform1f(u.thick, THICK);
     gl.uniform1f(u.wood, cur.wood[0]);
     gl.uniform1f(u.pool, cur.pool[0]);
     gl.uniform1f(u.kind, cur.kind);
@@ -1255,7 +1322,7 @@ export function createBook(view, on) {
     if (fade) {
       const k = clamp((t - (fade.t0 = fade.t0 || t)) / 700),
         e = ease(k);
-      ["paper", "ink", "mark", "pen", "sun", "sunCol", "sky", "wood", "pool"].forEach((n) => {
+      ["paper", "white", "ink", "mark", "pen", "sun", "sunCol", "sky", "wood", "pool"].forEach((n) => {
         cur[n] = fade.a[n].map((v, i) => mix(v, fade.b[n][i], e));
       });
       cur.sun = norm(cur.sun);
@@ -1268,8 +1335,8 @@ export function createBook(view, on) {
     }
     if (busy || air.length) {
       slow = mix(slow, Math.min(real, 120), 0.12);
-      if (slow > 24 && quality > 0.5) {
-        quality = Math.max(0.5, quality - 0.16);
+      if (slow > 24 && quality > (file ? 0.7 : 0.5)) {
+        quality = Math.max(file ? 0.7 : 0.5, quality - 0.16);
         slow = 16;
         good = 0;
       }
@@ -1353,9 +1420,9 @@ export function createBook(view, on) {
   function show(leaf) {
     drop();
     const from = goalNow(),
-      to = leaf < 0 ? 0 : Math.floor((leaf + 1) / 2) + 1,
+      to = openingOf(leaf),
       dir = to - from,
-      wanted = leaf < 0 || leaf % 2 === 0 ? 1 : -1;
+      wanted = sideOf(leaf);
     if (calm.matches || document.hidden || Math.abs(dir) > 1) {
       finishAll();
       at = to;
@@ -1392,10 +1459,12 @@ export function createBook(view, on) {
   function beyond(dir) {
     const k = goalNow();
     if (narrow) {
-      const leaf = (k === 0 ? -1 : side > 0 ? rightOf(k) : leftOf(k)) + dir;
-      return leaf < -1 || leaf >= pages.length ? null : leaf;
+      const leaf = (k === 0 ? first - 1 : side > 0 ? rightOf(k) : leftOf(k)) + dir;
+      return leaf < first - 1 || leaf >= pages.length ? null : leaf;
     }
-    return k + dir < 0 || k + dir > last ? null : k + dir === 0 ? -1 : k + dir === 1 ? 0 : leftOf(k + dir);
+    if (k + dir < 0 || k + dir > last) return null;
+    if (k + dir === 0) return -1;
+    return typeof leftOf(k + dir) === "number" ? leftOf(k + dir) : rightOf(k + dir);
   }
   function turn(dir) {
     const leaf = beyond(dir);
@@ -1534,7 +1603,10 @@ export function createBook(view, on) {
         rustle(false);
         glide(l, l.from ? 0 : 1, TIME * 0.85);
       } else turn(h.side);
-    } else drop();
+    } else {
+      drop();
+      on.miss();
+    }
   }
   view.addEventListener("pointerup", release);
   view.addEventListener("pointercancel", release);
@@ -1580,11 +1652,25 @@ export function createBook(view, on) {
 
   /* ===== What app.js can ask for ===== */
   let scale = 0;
+  let cloth = [0.013, 0.015, 0.052];
+  function goTo(leaf) {
+    at = openingOf(leaf);
+    side = sideOf(leaf);
+    told = "";
+  }
   /** Fit the canvas and split again if the type size on the page has changed. */
   function layOut(textSize, position) {
     if (!story || !view.clientWidth) return;
     const wasNarrow = narrow;
     aim();
+    if (file) {
+      if (scale !== cam.scale || narrow !== wasNarrow) finishAll();
+      scale = cam.scale;
+      cam.x = camGoal();
+      place();
+      prepare();
+      return after();
+    }
     const next = clamp(textSize / cam.scale, 3.4, 11);
     if (Math.abs(next - size) > 0.01 || !pages.length || narrow !== wasNarrow || scale !== cam.scale) {
       const closed = goalNow() === 0;
@@ -1597,18 +1683,31 @@ export function createBook(view, on) {
         stamp++;
       }
       const leaf = closed ? -1 : where[position] ? where[position].leaf : 0;
-      at = leaf < 0 ? 0 : Math.floor((leaf + 1) / 2) + 1;
-      side = leaf < 0 || leaf % 2 === 0 ? 1 : -1;
-      told = "";
+      goTo(leaf);
     }
     cam.x = camGoal();
     place();
     after();
   }
-  build();
-  cur = asNumbers(LIGHTS.lamp);
+  function forget() {
+    clearTimeout(queue);
+    turnOf++;
+    for (const made of set.values()) gl.deleteTexture(made.t);
+    set.clear();
+  }
+  /** The colour along the spine side of a cover picture, for the parts of the cover it does not reach. */
+  function colourOf(front) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(front, 0, 0, front.width * 0.06, front.height, 0, 0, 1, 1);
+    return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => Math.pow(v / 255, 2.2) * 0.9);
+  }
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   soft = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
+  build();
+  cur = asNumbers(LIGHTS.lamp);
   if (soft) quality = 0.6;
   document.addEventListener("visibilitychange", wake);
   view.addEventListener("webglcontextlost", () => {
@@ -1620,9 +1719,33 @@ export function createBook(view, on) {
     /** story: { title, language, blocks: [{ kind, source, sentences: [{ position, text }] }] } */
     async open(next, textSize, position, closed) {
       await document.fonts.load("20px Tiro", next.title + "aअ");
+      const same = story && file && next.file === file; // the same pages, with more of them read
+      if (story && next.file !== file) forget();
       story = next;
-      pages = [];
+      file = next.file || null;
+      pages = same ? pages : [];
+      first = file?.front ? 1 : 0;
+      shift = file ? file.shift : 0;
+      const tall = file ? clamp(file.shape, 0.5, 1.7) * W : TYPED;
+      if (tall !== H) {
+        H = tall;
+        bind();
+      }
+      cloth = file?.front ? colourOf(file.front) : [0.013, 0.015, 0.052];
       air = [];
+      if (file) {
+        THICK = clamp(file.count * 0.036, 2.5, 15);
+        followFile();
+        last = Math.max(1, openingOf(pages.length - 1));
+        if (!same) goTo(closed ? -1 : where[position]?.leaf ?? 0);
+        now = -1;
+        shown = true;
+        told = "";
+        stamp++;
+        return layOut(textSize, position);
+      }
+      THICK = 14;
+      scale = 0;
       now = -1;
       picked = null;
       shown = true;
@@ -1632,10 +1755,8 @@ export function createBook(view, on) {
     },
     close() {
       shown = false;
-      story = null;
-      clearTimeout(queue);
-      for (const made of set.values()) gl.deleteTexture(made.t);
-      set.clear();
+      story = file = null;
+      forget();
     },
     layOut,
     show,
@@ -1648,6 +1769,8 @@ export function createBook(view, on) {
     total: () => pages.length,
     where: (position) => where[position],
     /** The blocks on show that are notes, not story. */
+    /** Can the words on show be tapped? Not on a scan: only the PDF's own text says where its letters are. */
+    tappable: () => visible().some((n) => !file || !pages[n].runs || pages[n].words.length),
     notes: () => visible().flatMap((n) => [...(pages[n].notes || [])]),
     source: () => (pages[visible()[0] ?? 0] || {}).source,
     light(name) {

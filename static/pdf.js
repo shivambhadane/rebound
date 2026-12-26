@@ -128,6 +128,21 @@ function toJpeg(canvas) {
     canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("This page could not be drawn."))), "image/jpeg", 0.85));
 }
 
+/** White paper of one size, and where a page of another size goes on it: whole, in the middle, never stretched. */
+function blankSheet(width, height, wide, tall) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const brush = canvas.getContext("2d");
+  brush.fillStyle = "#fff";
+  brush.fillRect(0, 0, width, height);
+  return { canvas, brush, ...fit(width, height, wide, tall) };
+}
+function fit(width, height, wide, tall) {
+  const scale = Math.min(width / wide, height / tall);
+  return { scale, x: (width - wide * scale) / 2, y: (height - tall * scale) / 2 };
+}
+
 async function openPhoto(file) {
   const image = await createImageBitmap(file).catch(() => {
     throw new Error("This photo could not be opened. Try another copy.");
@@ -135,6 +150,13 @@ async function openPhoto(file) {
   return {
     pageCount: 1,
     title: "",
+    shape: async () => image.height / image.width,
+    async sheet(number, width, height) {
+      const { canvas, brush, x, y, scale } = blankSheet(width, height, image.width, image.height);
+      brush.drawImage(image, x, y, image.width * scale, image.height * scale);
+      return canvas;
+    },
+    letters: async () => [],
     async page() {
       return { kind: "scan", empty: true };
     },
@@ -153,7 +175,8 @@ async function openPhoto(file) {
 }
 
 /**
- * Returns { pageCount, title, page(number, language), isBlank(number), picture(number) }.
+ * Returns { pageCount, title, page(number, language), isBlank(number), picture(number),
+ *   shape(), sheet(number, width, height), letters(number, width, height) }. The last three are for the real book.
  * Errors carry a message written for the reader.
  */
 export async function openBook(file) {
@@ -215,6 +238,37 @@ export async function openBook(file) {
         if (fnArray.includes(pdfjs.OPS.paintImageXObject)) return { kind: "scan", empty: true };
       }
       return { kind: "text", blocks };
+    },
+
+    /** Height for a width of 1, from a page in the middle: covers are often another size. */
+    async shape() {
+      const page = await document_.getPage(Math.ceil(document_.numPages / 2));
+      const { width, height } = page.getViewport({ scale: 1 });
+      return height / width;
+    },
+
+    /** The page itself, exactly as the PDF draws it, on paper of this many pixels. */
+    async sheet(number, width, height) {
+      const page = await document_.getPage(number);
+      const size = page.getViewport({ scale: 1 });
+      const { canvas, x, y, scale } = blankSheet(width, height, size.width, size.height);
+      await page.render({ canvas, viewport: page.getViewport({ scale, offsetX: x, offsetY: y }) }).promise;
+      page.cleanup();
+      return canvas;
+    },
+
+    /** Where its text is on that paper: { text, x, y, w, size }, y being the foot of the letters. */
+    async letters(number, width, height) {
+      const page = await document_.getPage(number);
+      const size = page.getViewport({ scale: 1 });
+      const { x, y, scale } = fit(width, height, size.width, size.height);
+      const { transform } = page.getViewport({ scale, offsetX: x, offsetY: y });
+      return (await page.getTextContent()).items.flatMap((item) => {
+        if (!item.str) return [];
+        const [a, b, c, d, left, foot] = pdfjs.Util.transform(transform, item.transform);
+        if (Math.abs(b) > Math.abs(a)) return []; // Text up the side of the page.
+        return [{ text: item.str, x: left, y: foot, w: item.width * scale, size: Math.hypot(c, d) }];
+      });
     },
 
     async isBlank(number) {
