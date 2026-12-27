@@ -40,7 +40,7 @@ flowchart TB
 | Opening a file, keeping books and audio | In the browser | The same |
 | Sarvam products | All six | The same |
 | Languages | 10 Indian languages and English | The same |
-| Web files | `static/` | `public/`, on Vercel |
+| Web files | `public/`, served by the app on a laptop | `public/`, served by Vercel itself |
 | Sign-in | Built, switched off | Off; an upgrade for later |
 | Limits on paid calls | Built, with a pretend counter in the tests | The same, with a real Upstash counter |
 
@@ -65,7 +65,7 @@ flowchart TB
 
 ## Help with words and text
 
-`static/help.js` asks the questions and saves every answer in IndexedDB, so asking again is free. A word is sent with its sentence and paragraph only. When that is not enough, the answer is marked `unsure` and the reader sees "I can't tell from this page". 
+`public/help.js` asks the questions and saves every answer in IndexedDB, so asking again is free. A word is sent with its sentence and paragraph only. When that is not enough, the answer is marked `unsure` and the reader sees "I can't tell from this page". 
 
 - **Explain** sends only a little of the text before the line, and **simplify** sends the line alone, so an answer cannot run on into the rest of the story.
 - **Summaries** are asked for as a start, a middle and an end, so the end is not lost.
@@ -84,11 +84,11 @@ flowchart TB
 
 ## Questions without spoilers
 
-`static/story.js` decides what may be sent. The last line counted as read is the last one on the open pages, or in eyes-free mode the line the voice has reached. `readSoFar()` cuts everything after it, then picks up to 12,000 letters: the newest lines, and older ones that share a word with the question. The server never sees the rest, so no wording of a question can bring it out. The answer names a line, which is shown as a link. If the lines do not hold the answer, the reader is told so.
+`public/story.js` decides what may be sent. The last line counted as read is the last one on the open pages, or in eyes-free mode the line the voice has reached. `readSoFar()` cuts everything after it, then picks up to 12,000 letters: the newest lines, and older ones that share a word with the question. The server never sees the rest, so no wording of a question can bring it out. The answer names a line, which is shown as a link. If the lines do not hold the answer, the reader is told so.
 
 ## Eyes-free mode and the voice
 
-`static/listen.js` covers the screen with one large button and a row of small ones. `app.js` hands it the moves it may make.
+`public/listen.js` covers the screen with one large button and a row of small ones. `app.js` hands it the moves it may make.
 
 1. The reader holds the button or V. The browser records up to 25 seconds and measures how loud it was.
 2. A silent recording stops here. Sarvam once turned silence into a word that nobody said.
@@ -103,24 +103,30 @@ Short tones mark listening, heard, thinking, done and the ends of the book. Mess
 
 ## Library and notes
 
-`static/shelves.js` draws the library. For each book, `localStorage` holds the reader's place, highlights, bookmarks, notes, the share read, the letters left, and whether it is finished.
+`public/shelves.js` draws the library. For each book, `localStorage` holds the reader's place, highlights, bookmarks, notes, the share read, the letters left, and whether it is finished.
 
 - **New versions:** `index.html` gives every file a version number, through an import map for the scripts. Raise it with each change, or a browser may keep an old copy for hours. A tab opened before a change loads itself again when a book or the library is opened.
 - **Notes, highlights and saved words** are tied to their line, and a bookmark to the first line of its page. Page numbers are never used, because they change with the text size.
 - **Status** follows from the place: past the first line is Reading, and arriving at the last line is Finished. The reader can change Finished by hand.
 - **Covers** are small pictures of page 1, kept in IndexedDB with the narration. The empty edge around a printed cover is cut off. Books whose first page is text get a cloth cover.
 
-The books that come with Rebound are ready-made JSON in `static/books/`, listed in `index.json`. They need no upload and no scan, and only the reader's place and notes are saved for them.
+The books that come with Rebound are ready-made JSON in `public/books/`, listed in `index.json`. They need no upload and no scan, and only the reader's place and notes are saved for them.
 
 ## Sign-in (on hold)
 
 Off until `JUDGE_CODE` or `GOOGLE_CLIENT_ID` is set. While it is off, visitors are told apart by a scrambled form of their address, and nothing is held back for judges. When it is on:
 
-`paid()` in `app.py` refuses a paid call on a public server unless `access.py` finds a valid cookie. The page then opens the sign-in window (`static/entry.js`).
+`paid()` in `app.py` refuses a paid call on a public server unless `access.py` finds a valid cookie. The page then opens the sign-in window (`public/entry.js`).
 
 - **Judges** send the code from their private link. It sits after `#`, so it never reaches the server's logs, and it is removed from the address at once.
 - **Readers** press Google's own button. The server checks Google's signed answer and keeps only a scrambled form of the account number.
 - **The cookie** is signed with a secret made from the Sarvam key, hidden from scripts and sent only to `/api`. There is no user list, so nothing has to be stored or deleted.
+
+## Release on Vercel
+
+A push to `main` on GitHub releases the site. Vercel finds `app.py`, installs `requirements.txt` and runs it as one function in Mumbai, near most readers. It serves `public/` from its own network, so opening a page does not start the function. `vercel.json` sets the region, the longest a call may take, the files left out and two safety headers for `public/`. `.python-version` picks the same Python as the laptop.
+
+The Sarvam key and the counter's address are in Vercel's settings. On Vercel the app knows it is public: `/test` stays off, the owner's `book/` folder is never offered, and no paid call is made without the counter.
 
 ## Limits
 
@@ -128,7 +134,7 @@ Off until `JUDGE_CODE` or `GOOGLE_CLIENT_ID` is set. While it is off, visitors a
 
 ## The book
 
-`static/book.js` draws the real book with WebGL2: a cover, paper that bends, a desk and five lights. It began as `design/rebound-real-book.html`. `app.js` gives it the sentences; it reports page turns and taps.
+`public/book.js` draws the real book with WebGL2: a cover, paper that bends, a desk and five lights. It began as `design/rebound-real-book.html`. `app.js` gives it the sentences; it reports page turns and taps.
 
 - **Real pages:** an added book shows the PDF's own pages. PDF.js draws each page near the reader, and it is printed on the paper unchanged. If page 1 is a picture it becomes the front cover. The book's shape comes from a page in the middle of the PDF, and its thickness from the number of pages. Printed page numbers decide which pages go on the right.
 - **Words on real pages:** `letters.js` matches the letters of each sentence to the letters PDF.js reports, so taps, highlights and the voice work on the page itself. On a scan, Document AI gives the box and the printed lines of each block, and `scan.js` finds the words inside it from the rows of ink and the gaps between them. If that fails, listening and the keyboard still work, and Large text does the rest.
@@ -142,10 +148,10 @@ Off until `JUDGE_CODE` or `GOOGLE_CLIENT_ID` is set. While it is off, visitors a
 
 ## Book data
 
-`static/library.js` keeps three stores in IndexedDB: books, files and clips. If the browser refuses, the book lasts until the page is closed, and the reader is told.
+`public/library.js` keeps three stores in IndexedDB: books, files and clips. If the browser refuses, the book lasts until the page is closed, and the reader is told.
 
 - **Book:** ID, title, language and pages. Each page has a number, a state (`read`, `scan`, `picture`, `blank` or `failed`) and its paragraphs. The ID comes from the file's contents and language, so adding the same file again opens the same book.
-- **Sentences:** `compose()` in `static/shelf.js` turns the pages into one list and joins a sentence that runs across two pages. A sentence's key is its page and its number there. Places and highlights are saved by key, so they stay right when scans arrive in the middle.
+- **Sentences:** `compose()` in `public/shelf.js` turns the pages into one list and joins a sentence that runs across two pages. A sentence's key is its page and its number there. Places and highlights are saved by key, so they stay right when scans arrive in the middle.
 - **Scans in progress:** the job is saved with the book, so closing the page does not pay twice.
 - **Clips:** named by their text, language and voice version. Raise `VOICE` when a voice changes.
 

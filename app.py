@@ -438,4 +438,5 @@ if os.getenv("REBOUND_TEST") == "1":
 
     app.include_router(testbench.router)
 
-app.mount("/", StaticFiles(directory=ROOT / "static", html=True))
+if not os.getenv("VERCEL"):  # Vercel serves public/ itself, before a request reaches this app.
+    app.mount("/", StaticFiles(directory=ROOT / "public", html=True))

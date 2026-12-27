@@ -2,7 +2,7 @@
 
 A book you want to finish: real pages, warm light, and controls that stay out of the text.
 
-The approved screens, colours and sizes are in [design/co/design-reference](design/co/design-reference/README.md). The landing, Add, waiting and Reader screens now use them. The colours are at the top of `static/style.css`.
+The approved screens, colours and sizes are in [design/co/design-reference](design/co/design-reference/README.md). The landing, Add, waiting and Reader screens now use them. The colours are at the top of `public/style.css`.
 
 ## The look
 

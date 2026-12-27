@@ -72,7 +72,7 @@ The file, its text and its narration stay in your browser. The server keeps noth
 
 ## Books that come with it
 
-The library is never empty. It holds the sample story and six free books, all out of copyright in India: *As a Man Thinketh*, *How to Live on 24 Hours a Day*, *The Science of Getting Rich* and *The Prince* in English (Project Gutenberg), ईदगाह in Hindi and मनू बाबा in Marathi (Wikisource). They are in `static/books/`. Add only books that may be shared freely.
+The library is never empty. It holds the sample story and six free books, all out of copyright in India: *As a Man Thinketh*, *How to Live on 24 Hours a Day*, *The Science of Getting Rich* and *The Prince* in English (Project Gutenberg), ईदगाह in Hindi and मनू बाबा in Marathi (Wikisource). They are in `public/books/`. Add only books that may be shared freely.
 
 On your own computer, PDFs in a folder named `book/` join your library by themselves the first time you open it. The free books then stay out of the way, unless you have begun one. Git ignores that folder, and a public server never offers it.
 
@@ -89,11 +89,20 @@ Nobody signs in. The code is ready for later: on a public server, setting `JUDGE
 
 To stop every paid call, set `REBOUND_PAID=off`, or set the key `rebound:off` to `1` in the online counter, which works at once. A public server also needs that counter (Upstash Redis). Without it, no paid calls are made. The counter holds only daily numbers under a scrambled visitor code, for two days.
 
+## Put it online with Vercel
+
+1. In Vercel, choose **Add New > Project** and import this repository. Leave the settings as they are.
+2. Under **Environment Variables**, add `SARVAM_API_KEY`. Then deploy.
+3. Open the project's **Storage** tab, add **Upstash for Redis** and connect it to the project. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+4. Under **Deployments**, redeploy the latest one, so that it can see the counter.
+
+After that, every push to `main` goes live. Do not set `REBOUND_TEST` there.
+
 ## Known limits
 
 - Some Hindi and Marathi PDFs give damaged text, so their pages are scanned and cost money.
 - Numbered lists can split after the number.
-- **Do not put this version on a public address.** It has not been moved to Vercel yet. Sign-in and the limits are built, but have not been tried with real Google sign-in or a real online counter.
+- Sign-in and the limits are built, but have not been tried with real Google sign-in or a real online counter.
 - Every Sarvam service has been tried for real, but with little text: one made-up page, one voice and one spoken question in each language. The automated tests use simulated replies.
 - In eyes-free mode, the app's own messages are in English. The story and the answers are in your languages.
 - No blind reader has tried Rebound yet, and it has not been tried with a screen reader, on a real phone, or in Safari or Firefox.
@@ -111,21 +120,21 @@ To stop every paid call, set `REBOUND_PAID=off`, or set the key `rebound:off` to
 | `sarvam.py` | Every call to Sarvam |
 | `text.py` | Page cleaning and sentence splitting |
 | `testbench.py`, `testbench.html` | The backend test page |
-| `static/library.js` | Keeps books, files and narration in the browser |
-| `static/shelves.js` | The library screen |
-| `static/shelf.js` | Turns a file into a book, and reads scans as they are needed |
-| `static/book.js` | Draws the 3D book |
-| `static/letters.js` | Finds each word on the picture of a page |
-| `static/pdf.js` | Reads PDFs and photos in the browser (PDF.js, Apache 2.0) |
-| `static/scan.js` | Finds each word on a scanned page |
-| `static/menu.js` | The small menu beside a word, with highlighters and ribbons |
-| `static/story.js` | Chapters, search, questions about the story |
-| `static/listen.js` | Eyes-free mode, the microphone and the device's voice |
-| `static/help.js` | Asks for help with words and text, and saves the answers |
-| `static/entry.js` | The sign-in window |
-| `static/home.js` | The steps shown on the landing page |
-| `static/sample/`, `static/books/` | The sample story and the free books |
-| `static/` | The landing page and the reader |
+| `public/library.js` | Keeps books, files and narration in the browser |
+| `public/shelves.js` | The library screen |
+| `public/shelf.js` | Turns a file into a book, and reads scans as they are needed |
+| `public/book.js` | Draws the 3D book |
+| `public/letters.js` | Finds each word on the picture of a page |
+| `public/pdf.js` | Reads PDFs and photos in the browser (PDF.js, Apache 2.0) |
+| `public/scan.js` | Finds each word on a scanned page |
+| `public/menu.js` | The small menu beside a word, with highlighters and ribbons |
+| `public/story.js` | Chapters, search, questions about the story |
+| `public/listen.js` | Eyes-free mode, the microphone and the device's voice |
+| `public/help.js` | Asks for help with words and text, and saves the answers |
+| `public/entry.js` | The sign-in window |
+| `public/home.js` | The steps shown on the landing page |
+| `public/sample/`, `public/books/` | The sample story and the free books |
+| `public/` | The landing page and the reader |
 
 The architecture, design, decisions and test results are in [docs/](docs/README.md).
 
@@ -146,4 +155,4 @@ Open http://localhost:8000/test. It checks bad requests, opens a file page by pa
 
 ## Privacy and credits
 
-Scanned pages, your spoken questions, and any text you ask to hear, explain or translate are sent to Sarvam. Add only books you have the right to use. Fonts are the Tiro family, Noto Serif (Gujarati, Malayalam and Odia), Mukta, Google Sans and Host Grotesk, under the SIL Open Font License in `static/fonts/`.
+Scanned pages, your spoken questions, and any text you ask to hear, explain or translate are sent to Sarvam. Add only books you have the right to use. Fonts are the Tiro family, Noto Serif (Gujarati, Malayalam and Odia), Mukta, Google Sans and Host Grotesk, under the SIL Open Font License in `public/fonts/`.

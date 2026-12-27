@@ -6,18 +6,19 @@ Turns a PDF, scan or photo, in English or 10 Indian languages, into a book to re
 
 - Run: `.venv/bin/uvicorn app:app --reload` (one process only; locks are in memory)
 - Test: `.venv/bin/pytest`
+- Release: a push to `main` goes live on Vercel, so test first. Vercel serves `public/` itself and runs `app.py` for the rest; settings are in `vercel.json`.
 - Backend test page at `/test`: `REBOUND_TEST=1 .venv/bin/uvicorn app:app --reload`. Never set this on a public server.
 
 ## Scope
 
 - The release goes to Vercel: the browser opens and keeps books (PDF.js, IndexedDB); the server holds the key and stores nothing.
-- The browser half is done: `static/library.js` stores books, files and narration, and `static/shelf.js` reads them. Never save a book on the server. Move `static/` to `public/` before the first Vercel release.
-- The book follows `docs/design/rebound-real-book.html` and lives in `static/book.js`; the other screens follow `docs/design/co/design-reference/`. Do not rework `static/index.html`, `style.css` or `app.js` without being asked.
-- Raise every `v` in `static/index.html` when a file in `static/` changes, and add new script files to its import map. Otherwise browsers can keep running an old copy.
-- Plain HTML, CSS and JavaScript. No build step, framework or database; the one exception is the online counter in `limits.py`. PDF.js is copied into `static/vendor/`.
-- An added book shows the PDF's own pages, one for one. Never re-set, crop or reorder them; `static/letters.js` finds the words on them. Large text is the reader's choice, and the free books always use it.
-- The library is `static/shelves.js`; notes, highlights, bookmarks and saved words are in `static/app.js`, tied to a line's key and never to a page number.
-- Books in `static/books/` must be out of copyright. Never publish the owner's own books.
+- The browser half is done: `public/library.js` stores books, files and narration, and `public/shelf.js` reads them. Never save a book on the server.
+- The book follows `docs/design/rebound-real-book.html` and lives in `public/book.js`; the other screens follow `docs/design/co/design-reference/`. Do not rework `public/index.html`, `style.css` or `app.js` without being asked.
+- Raise every `v` in `public/index.html` when a file in `public/` changes, and add new script files to its import map. Otherwise browsers can keep running an old copy.
+- Plain HTML, CSS and JavaScript. No build step, framework or database; the one exception is the online counter in `limits.py`. PDF.js is copied into `public/vendor/`.
+- An added book shows the PDF's own pages, one for one. Never re-set, crop or reorder them; `public/letters.js` finds the words on them. Large text is the reader's choice, and the free books always use it.
+- The library is `public/shelves.js`; notes, highlights, bookmarks and saved words are in `public/app.js`, tied to a line's key and never to a page number.
+- Books in `public/books/` must be out of copyright. Never publish the owner's own books.
 - Never commit anything from `testingbooks/` or `book/`.
 
 ## Rules
@@ -26,7 +27,7 @@ Turns a PDF, scan or photo, in English or 10 Indian languages, into a book to re
 - Real Sarvam calls spend the owner's credits. Tests use simulated replies; ask before making a paid call.
 - The key lives in `.env` only, never in `.env.example`. Never log the key or book text.
 - Reader-facing errors are plain words that say what to try next, never raw API errors.
-- For questions about a story, remove unread text in code before the call (`readSoFar` in `static/story.js`). Do not rely on a prompt.
+- For questions about a story, remove unread text in code before the call (`readSoFar` in `public/story.js`). Do not rely on a prompt.
 - Every paid call goes through `paid()` in `app.py`, which checks the sign-in on a public server and counts the call against the daily limits.
 - Sign-in lives in `access.py` and is on hold: keep it off unless asked. Store no names or emails, and never commit or log the judge code.
 - The sample book and the device's voice make no paid calls. A silent recording is never sent.
@@ -36,11 +37,11 @@ Turns a PDF, scan or photo, in English or 10 Indian languages, into a book to re
 ## Interface
 
 - Every feature works by keyboard and screen reader: visible focus, named controls, 4.5:1 text contrast, 44px targets, reduced motion respected.
-- Never use colour alone to show state. Each highlighter in `static/menu.js` has a name, a meaning and a sign.
-- In eyes-free mode (`static/listen.js`) every action gives a sound or words, and works by touch, key, button and voice.
-- A new shortcut goes in `KEYS` in `static/app.js`, the list in `static/index.html` and `README.md`.
+- Never use colour alone to show state. Each highlighter in `public/menu.js` has a name, a meaning and a sign.
+- In eyes-free mode (`public/listen.js`) every action gives a sound or words, and works by touch, key, button and voice.
+- A new shortcut goes in `KEYS` in `public/app.js`, the list in `public/index.html` and `README.md`.
 - Space plays and pauses, except when a button or link has focus.
-- Colours are variables at the top of `static/style.css`. Stories use Tiro, controls Google Sans and headings Host Grotesk; Mukta covers Hindi and Marathi labels. Other scripts come in by `unicode-range` under the name Tiro.
+- Colours are variables at the top of `public/style.css`. Stories use Tiro, controls Google Sans and headings Host Grotesk; Mukta covers Hindi and Marathi labels. Other scripts come in by `unicode-range` under the name Tiro.
 
 ## Done means
 

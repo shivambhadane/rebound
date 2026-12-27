@@ -4,6 +4,7 @@ Newest first. Add a row when a choice would be hard to guess from the code.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 28 Dec | Vercel serves `public/`; the app serves it only on a laptop | Pages, fonts and the sample load fast, and the function runs only for the API |
 | 27 Dec | A silent recording is never sent | Sarvam turned silence into a Tamil "yes", and it costs money |
 | 27 Dec | A spoken command must be sure before it changes anything; a question need not be | A wrong page turn confuses someone who cannot see it. A wrong answer changes nothing |
 | 27 Dec | The sample book has fixed moods, and the device's voice has none | Both promise to cost nothing |
