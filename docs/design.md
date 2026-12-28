@@ -23,6 +23,7 @@ No paper is pure white, in any light. Real pages keep their own colours, and the
 - Buttons are at least 44 pixels.
 - Colour is never the only sign. The spoken sentence is tinted and underlined.
 - Everything works by keyboard, with a visible focus outline.
+- Nothing moves by itself. Pages, light and controls stay still until the reader or the voice moves them.
 - Page turns become a short fade when the device asks for less motion.
 - Changing the text size keeps the reader on the same sentence.
 - Help opens beside the word, not on another page.
@@ -54,7 +55,7 @@ No paper is pure white, in any light. Real pages keep their own colours, and the
 - [x] A small menu beside the word, with four highlighters that each have a name and a sign
 - [x] Ribbon bookmarks in four colours, and a note on any line
 - [x] Four tabs beside the book: Word, Story, Find and Notes
-- [x] Full screen: the controls step aside, and come back with a touch, a key or the pointer
+- [x] Full screen: only the book, with a column of tools in the bottom corner that the reader can hide. On a phone the tools start hidden and open below the page
 - [x] Eyes-free screen
 - [x] Saved words, in the Notes list
 - [x] Catch-up, questions about the story and recall questions, in the Story tab

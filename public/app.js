@@ -500,6 +500,14 @@ function losePaper() {
   if (book) startPlain();
 }
 
+/** Put the keyboard on the reader's line. A line from another page is not there to hold it, so then the page itself does. */
+function focusStory() {
+  const line = sentences[anchor()]?.span;
+  const to = line?.isConnected ? line : $("story");
+  if (!to.hasAttribute("tabindex")) to.tabIndex = -1; // A line just made cannot take the keyboard yet. markCurrent() sets the rest.
+  to.focus({ preventScroll: true });
+}
+
 /** Put blocks into #story, with only the sentences wanted. */
 function fillStory(wantedBlocks, wanted) {
   const hadFocus = $("story").contains(document.activeElement);
@@ -526,7 +534,7 @@ function fillStory(wantedBlocks, wanted) {
     }
     return block;
   }));
-  if (hadFocus) (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true });
+  if (hadFocus) focusStory();
 }
 
 function keepPlace() {
@@ -730,7 +738,7 @@ $("go-back").addEventListener("click", () => {
   cameFrom.page = undefined; // So that jump() does not offer the way back again.
   jump(positionOf(key), page);
   forgetOldPlace();
-  (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true });
+  focusStory();
 });
 
 /** Go to a line, or to a page without lines, and offer the way back. */
@@ -946,7 +954,7 @@ $("help-button").addEventListener("click", () => {
 });
 $("help-close").addEventListener("click", () => {
   openHelp(false);
-  $("help-button").focus();
+  seen($("help-button")).focus();
 });
 
 const languages = () => ({ language: book.language, helpLanguage: settings.helpLanguage || book.language });
@@ -1103,7 +1111,7 @@ const readButtons = () => (ownPages ? visible().filter((number) => ["picture", "
 for (const button of document.querySelectorAll("[data-tab]")) button.addEventListener("click", () => showTab(button.dataset.tab));
 
 $("panel").addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !narrowHelp.matches) (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true });
+  if (event.key === "Escape" && !narrowHelp.matches) focusStory();
 });
 const narrowHelp = matchMedia("(max-width: 1000px)");
 
@@ -1355,7 +1363,6 @@ $("marker").addEventListener("click", (event) => {
 function missed() {
   dropRange();
   if (closeMenu()) return;
-  if (whole) return wakeControls();
   if (!ownPages || !visible().length || paper.tappable()) return;
   const known = sentences.some((_, position) => onShow(position));
   const message = known ? "The words on this scan could not be found, so they cannot be tapped here. Press “Large text” to tap them. Listen works here too."
@@ -1377,7 +1384,7 @@ function explain(word, position) {
 /** The middle of a line or button on the screen, for a menu to open beside. */
 function beside(element) {
   // Next to the real book, the lines themselves are out of sight.
-  const box = (paper && $("story").contains(element) ? $("stage") : element).getBoundingClientRect();
+  const box = (paper && $("story").contains(element) ? $("stage") : seen(element)).getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + Math.min(box.height / 2, 60) };
 }
 $("mark").addEventListener("click", ({ currentTarget }) => {
@@ -1720,7 +1727,6 @@ const isPlaying = () => state === "playing" || state === "loading";
 
 function setState(next) {
   state = next;
-  paper?.reading(isPlaying());
   ears.update();
   stayAwake(isPlaying());
   if (navigator.mediaSession) navigator.mediaSession.playbackState = { idle: "none", paused: "paused" }[next] || "playing";
@@ -2153,13 +2159,13 @@ const ears = createListening({
     remember("settings", settings);
     return known;
   },
-  closed: () => (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true }),
+  closed: () => focusStory(),
 });
 for (const button of document.querySelectorAll(".open-eyes")) button.addEventListener("click", () => {
   if ($("more").open) $("more").close();
   ears.open();
 });
-$("skip").addEventListener("click", () => (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true }));
+$("skip").addEventListener("click", () => focusStory());
 
 /* --- Full screen --- */
 
@@ -2169,33 +2175,83 @@ function setWhole(on) {
   if (on === whole) return;
   whole = on;
   $("reader").classList.toggle("whole", on);
+  paper?.fill(on);
   for (const button of document.querySelectorAll(".full")) button.textContent = on ? "Leave full screen" : "Full screen";
   // An iPhone has no full screen for pages, but the book can still fill the window.
   if (on) document.documentElement.requestFullscreen?.().catch(() => {});
   else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  if (on) {
-    (sentences[anchor()]?.span || $("story")).focus({ preventScroll: true }); // Off the button, or the controls would stay.
-    wakeControls();
-  }
-  if (book) announce(on ? "Full screen. Press Escape to leave." : "Full screen is off");
+  if (on) showKit(settings.kit ?? !narrow.matches);
+  else $("reader").classList.remove("resting");
+  focusStory(); // The button that was pressed is hidden now.
+  if (book) announce(on ? "Full screen. The reading tools are in the corner. Press Escape to leave." : "Full screen is off");
 }
-/** Show the controls. They step aside when the pointer rests, but never while the keyboard or a menu is on them. */
-function wakeControls() {
-  if (!whole) return;
-  $("reader").classList.remove("resting");
-  clearTimeout(resting);
-  resting = setTimeout(() => {
-    const busy = $("reader").querySelector("header :focus-visible, footer :focus-visible, #help :focus, header:hover, footer:hover, #help.open")
-      || !$("menu").hidden || document.querySelector("dialog[open]");
-    if (busy) wakeControls();
-    else $("reader").classList.add("resting");
-  }, 2600);
-}
-for (const type of ["pointermove", "pointerdown", "keydown", "focusin"]) document.addEventListener(type, wakeControls);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setWhole(false); });
 for (const button of document.querySelectorAll(".full")) button.addEventListener("click", () => {
   if ($("more").open) $("more").close();
   setWhole(!whole);
+});
+/** Only the pointer hides while it rests. Nothing slides in or out over the page. */
+document.addEventListener("pointermove", () => {
+  if (!whole) return;
+  $("reader").classList.remove("resting");
+  clearTimeout(resting);
+  resting = setTimeout(() => $("reader").classList.toggle("resting", whole), 2600);
+});
+
+/* The tools in the corner. Each presses its twin in the bars and copies how that looks. */
+const twins = [...document.querySelectorAll("#kit [data-for]")].map((button) => [button, document.querySelector(button.dataset.for)]);
+/** The button the reader can see: in full screen, the one in the corner. */
+function seen(button) {
+  return (whole && twins.find(([, twin]) => twin === button)?.[0]) || button;
+}
+function showKit(open) {
+  $("kit").classList.toggle("open", open);
+  $("kit-toggle").setAttribute("aria-expanded", open);
+  $("kit-toggle").title = $("kit-toggle").ariaLabel = open ? "Hide the tools" : "Reading tools";
+}
+$("kit-toggle").addEventListener("click", () => {
+  settings.kit = !$("kit").classList.contains("open");
+  remember("settings", settings);
+  showKit(settings.kit);
+});
+for (const [button, twin] of twins) {
+  const named = button.ariaLabel;
+  const copy = () => {
+    button.title = button.ariaLabel = named || twin.ariaLabel || twin.textContent.trim();
+    for (const name of ["aria-pressed", "aria-expanded", "aria-disabled", "data-colour"]) {
+      if (twin.hasAttribute(name)) button.setAttribute(name, twin.getAttribute(name));
+      else button.removeAttribute(name);
+    }
+    button.disabled = Boolean(twin.disabled);
+  };
+  copy();
+  new MutationObserver(copy).observe(twin, { attributes: true, childList: true, subtree: true, characterData: true });
+  button.addEventListener("click", () => twin.click());
+}
+$("kit-look").title = $("kit-look").ariaLabel;
+$("kit-look").addEventListener("click", (event) => {
+  const lights = make("div", "", "lights");
+  lights.role = "group";
+  lights.ariaLabel = "Reading light";
+  for (const known of document.querySelectorAll("#looks [data-choice]")) {
+    const button = known.cloneNode(true);
+    button.addEventListener("click", () => {
+      known.click();
+      for (const other of lights.children) other.setAttribute("aria-pressed", other === button);
+    });
+    lights.append(button);
+  }
+  const sizes = make("div", "", "row-of");
+  for (const known of [$("smaller"), $("larger"), document.querySelector("#looks .speed")]) {
+    const button = make("button", known.textContent);
+    if (known.ariaLabel) button.ariaLabel = known.ariaLabel;
+    button.addEventListener("click", () => {
+      known.click();
+      button.textContent = known.textContent;
+    });
+    sizes.append(button);
+  }
+  openMenu("Light, size and speed", [lights, sizes], { ...beside(event.currentTarget), focus: !event.detail });
 });
 
 /** A short message over the book. It is announced too, so nobody has to catch it. */

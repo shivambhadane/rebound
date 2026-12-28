@@ -45,6 +45,8 @@ cp -n .env.example .env     # keeps an existing .env; then paste your key into i
 
 Open http://localhost:8000.
 
+On Linux or a Mac, `./run.sh` does all of this. `./run.sh 8001` uses another port, and `./run.sh test` runs the tests.
+
 Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 characters. Each sentence is paid for once and then replayed from your browser. A question costs a few paise, typed or spoken.
 
 ## What works today
@@ -65,7 +67,7 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 - Catch up on the story so far, or answer three small questions to help you remember it.
 - **The rebound:** open a book again after 20 minutes or more, and it asks one question about what you read. Type or say the answer. If you forgot, the pages turn back to the line and light it, and you can listen from there or go back to your page. It can be turned off under More.
 - Find words, open a chapter or go to a page, then go back to where you were.
-- Fill the whole screen with the book, or zoom in on a page.
+- Fill the whole screen with the book. The tools wait in the corner, and can be hidden. Or zoom in on a page.
 - Listen from any sentence, at 0.75 to 2 times the speed. The storyteller slows down in sad parts and speeds up in tense ones. The spoken sentence is tinted and underlined, on scans too, and the pages turn by themselves. A sleep timer can stop the story.
 - Choose your device's own voice instead: it is free and may work offline.
 - **Eyes-free mode** needs no screen. Tap to play or pause, swipe to move, and hold to speak: "Where am I?", "Explain this", "What has happened so far?" Every action also has a key and a button.

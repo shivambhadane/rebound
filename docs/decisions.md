@@ -4,6 +4,9 @@ Newest first. Add a row when a choice would be hard to guess from the code.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 28 Dec | Nothing in the book moves by itself: no page lifts under the pointer, and the light does not drift or flicker | The owner found it distracting while reading |
+| 28 Dec | A page turns in 0.85 seconds, not 1.15, and lands without a flutter | The same reason |
+| 28 Dec | Full screen has its own tools in the corner, which press the buttons in the hidden bars | The bars slid over the page and cut it off. Each button still has one place in the code |
 | 28 Dec | When a book is opened again, it asks one question and turns back to the forgotten line | It is what the name promises, and it helps a reader pick the story up again |
 | 28 Dec | The question waits for 20 minutes away and a line on another page, and can be turned off | A question too soon, or about the open page, is only in the way |
 | 28 Dec | The sample's answers are saved with it, after being read and corrected by hand | Nobody should wait or reach a limit on their first try. Some recorded answers were wrong |
