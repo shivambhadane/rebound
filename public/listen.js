@@ -122,8 +122,8 @@ const LONGEST = 25; // Seconds in one question.
 const QUIET = 0.008; // Nobody spoke if the loudest moment is below this. Silence must not be sent: it costs money, and comes back as made-up words.
 const KINDS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 
-/** Measure how loud it gets. Returns stop(), which gives the loudest moment from 0 to 1, or null when this browser cannot tell. */
-function measure(stream) {
+/** Measure how loud it gets, and tell heard(level) all the time. Returns stop(), which gives the loudest moment from 0 to 1, or null when this browser cannot tell. */
+function measure(stream, heard) {
   try {
     sounds ??= new AudioContext();
     sounds.resume();
@@ -135,7 +135,9 @@ function measure(stream) {
     const look = setInterval(() => {
       if (sounds.state !== "running") return;
       meter.getFloatTimeDomainData(wave);
-      loudest = wave.reduce((most, value) => Math.max(most, Math.abs(value)), loudest ?? 0);
+      const level = wave.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+      loudest = Math.max(level, loudest ?? 0);
+      heard?.(level);
     }, 40);
     return () => {
       clearInterval(look);
@@ -148,7 +150,7 @@ function measure(stream) {
 }
 
 /** Start recording. Returns stop(), which gives { recording, seconds, silent }. Throws an Error written for the reader. */
-async function record(tooLong) {
+async function record(tooLong, heard) {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     throw new Error("This browser cannot use the microphone here. You can type your question instead.");
   }
@@ -166,7 +168,7 @@ async function record(tooLong) {
   machine.ondataavailable = ({ data }) => pieces.push(data);
   const stopped = new Promise((done) => { machine.onstop = done; });
   machine.start();
-  const loudest = measure(stream);
+  const loudest = measure(stream, heard);
   const limit = setTimeout(tooLong, LONGEST * 1000);
   return async () => {
     clearTimeout(limit);
@@ -179,6 +181,47 @@ async function record(tooLong) {
   };
 }
 
+const PAUSE = 1200; // This long without a voice ends what the reader says.
+const WAIT = 8000; // This long without a word means that they have nothing to say.
+
+/** Watches the loudness. voice() is called while the reader speaks, and quiet() when they have finished or never began. */
+function listener(voice, quiet) {
+  let floor = 0.01; // How loud the room itself is.
+  let loud = 0;
+  let spoke = false;
+  let last = performance.now();
+  return (level) => {
+    floor += (level - floor) * (level < floor ? 0.3 : 0.004);
+    const now = performance.now();
+    if (level > Math.max(0.02, floor * 2.5)) {
+      // A click or a knock is over at once. A voice is not.
+      if (++loud >= 3) {
+        spoke = true;
+        last = now;
+        voice();
+      }
+    } else loud = 0;
+    if (now - last > (spoke ? PAUSE : WAIT)) quiet();
+  };
+}
+
+/** Write down one thing the reader says. words is a promise of it, or of "" when they said nothing. stop() sends it now. */
+export function dictate() {
+  let stop;
+  let spoke = false;
+  const ended = new Promise((done) => { stop = done; });
+  const words = (async () => {
+    const finish = await record(stop, listener(() => { spoke = true; }, stop));
+    tone("listening");
+    await ended;
+    const { recording, seconds, silent } = await finish();
+    if (silent || !spoke || seconds < 0.4) return "";
+    tone("heard");
+    return (await hear(recording, seconds)).heard;
+  })();
+  return { words, stop };
+}
+
 /* --- Speaking to the book --- */
 
 // Every Indian script keeps its ten digits in a row, from a place that ends in 6: ५ is 5.
@@ -188,6 +231,8 @@ const HELP = "Tap to play or pause. Tap twice to hear a sentence again. Swipe le
   + "Swipe up for the next paragraph, and down to go back. Swipe with two fingers to turn the page. "
   + "Hold and speak to ask me anything. You can say: where am I, explain this, what has happened so far, faster, "
   + "bookmark this, or go to page ten. Say leave to go back to the book.";
+const SAY = "You can say: what does this mean, highlight this in pink, bookmark this line, add a note, translate this into Hindi, "
+  + "what has happened so far, go to page ten, or undo.";
 const NOTHING = "I didn’t hear anything. Hold, speak, then let go.";
 const KEYS = "Space plays and pauses. The left and right arrows move by sentence, and up and down by paragraph. N and P turn the page. "
   + "R repeats. W says where you are. X explains. S gives a short summary. C catches you up. Plus and minus change the speed. "
@@ -201,6 +246,8 @@ export function createListening(reader) {
   const box = $("eyes");
   const big = $("eyes-big");
   const isOpen = () => box.open;
+  let chat = null; // While the reader talks with the book by voice: { about }.
+  let noting = false; // The next thing they say is their note.
   const english = "en-IN";
 
   let wasPlaying = false; // The story goes on after an answer, from the start of its sentence.
@@ -208,6 +255,7 @@ export function createListening(reader) {
 
   /** Give the reader a message, by voice in eyes-free mode and on the page elsewhere. */
   async function tell(text, language = english, brief = false) {
+    if (chat) return tellInChat(text, language, brief);
     if (!isOpen()) return reader.show(text, language, brief);
     $("eyes-text").textContent = text;
     $("eyes-text").lang = language;
@@ -230,7 +278,7 @@ export function createListening(reader) {
 
   /** Wait for an answer. A soft tick says that it is on its way. */
   async function waitFor(work) {
-    const tick = isOpen() && setInterval(() => tone("thinking"), 1100);
+    const tick = (isOpen() || chat) && setInterval(() => tone("thinking"), 1100);
     try {
       return await work;
     } catch (error) {
@@ -242,11 +290,12 @@ export function createListening(reader) {
   }
   async function answer(question, brief = false) {
     const mine = interrupt();
-    if (isOpen()) state("Thinking");
+    if (isOpen() || chat) state("Thinking");
     const { text, language } = await waitFor(question());
     if (mine !== busy) return;
     state();
     await tell(text, language, brief);
+    if (chat) return chatOn(mine);
     if (!isOpen() && !brief) wasPlaying = false; // They are reading the answer now.
     goOn(mine);
   }
@@ -254,6 +303,7 @@ export function createListening(reader) {
   const mention = (text) => answer(async () => ({ text, language: english }), true);
 
   function move(step) {
+    endChat();
     hush();
     busy++;
     wasPlaying = false;
@@ -261,9 +311,9 @@ export function createListening(reader) {
   }
 
   const actions = {
-    play: () => { wasPlaying = false; reader.play(); },
-    pause: () => { wasPlaying = false; tone("done"); reader.pause(); },
-    repeat: () => { wasPlaying = false; reader.play(); },
+    play: () => { endChat(); wasPlaying = false; reader.play(); },
+    pause: () => { endChat(); wasPlaying = false; tone("done"); reader.pause(); },
+    repeat: () => { endChat(); wasPlaying = false; reader.play(); },
     next: () => move(() => reader.sentence(1)),
     back: () => move(() => reader.sentence(-1)),
     down: () => move(() => reader.paragraph(1)),
@@ -275,33 +325,58 @@ export function createListening(reader) {
     explain: () => answer(reader.explain),
     summarise: () => answer(reader.summarise),
     recap: () => answer(reader.recap),
-    highlight: () => { tone("done"); mention(reader.highlight()); },
+    simplify: () => answer(reader.simplify),
+    translate: ({ into } = {}) => answer(() => reader.translate(into)),
+    highlight: ({ pen } = {}) => { tone("done"); mention(reader.highlight(pen)); },
+    unhighlight: () => { tone("done"); mention(reader.unhighlight()); },
     bookmark: () => { tone("done"); mention(reader.bookmark()); },
+    unbookmark: () => { tone("done"); mention(reader.unbookmark()); },
+    undo: () => { tone("done"); mention(reader.undo()); },
+    note({ heard = "" } = {}) {
+      // “Add a note: this is the turning point” holds the note itself. In other languages, or without one, ask for it.
+      const words = heard.match(/^.*?\bnote\b(?: (?:here|down|on this line|to this line|that|saying|that says))*[\s:,.-]*(.*)$/i)?.[1] || "";
+      if (words.trim().length > 2) return saveNote(words);
+      noting = true;
+      answer(async () => ({ text: chat ? "What should the note say?" : "What should the note say? Hold and speak.", language: english }), true);
+    },
     faster: () => mention(reader.speed(1)),
     slower: () => mention(reader.speed(-1)),
-    help: () => (isOpen() ? mention(matchMedia("(hover: hover)").matches ? KEYS : HELP) : reader.help()),
-    leave: () => (isOpen() ? close() : reader.leave()),
+    help: () => (chat ? answer(async () => ({ text: SAY, language: english })) : isOpen() ? mention(matchMedia("(hover: hover)").matches ? KEYS : HELP) : reader.help()),
+    leave: () => (chat ? endChat() : isOpen() ? close() : reader.leave()),
   };
 
+  function saveNote(words) {
+    noting = false;
+    const text = words.trim();
+    tone("done");
+    mention(reader.note(text[0].toUpperCase() + text.slice(1)));
+  }
+
   /** Do what was said. */
-  async function obey({ heard, command, language }) {
+  async function obey({ heard, command, language, pen, into }) {
+    if (noting) {
+      noting = false;
+      if (heard && command !== "leave" && command !== "undo") return saveNote(heard);
+    }
     if (command === "question") return reader.ask && answer(() => reader.ask(heard, language || undefined));
     if (command === "go_to_page") {
       const number = Number(heard.match(/\p{Nd}+/u)?.[0].replace(/[^0-9]/g, indianDigit) ?? NaN);
       if (!number) return mention("Which page? Hold and say, for example: go to page twelve.");
       return reader.goToPage(number) ? mention(reader.where()) : mention(`There is no page ${number}. This book has ${reader.pages()} pages.`);
     }
-    if (actions[command]) return actions[command]();
+    if (actions[command]) return actions[command]({ heard, pen, into });
     tone("sorry");
     mention(heard ? `I heard: ${heard.replace(/[.?!।]+$/, "")}. I am not sure what you want. Please say it another way.` : NOTHING);
   }
 
   let recorder = null; // A promise of stop(), while the reader is speaking.
-  function startTalking() {
+  /** hands: the reader holds something while they speak. Without it, the book listens until they are quiet. */
+  function startTalking(hands = true) {
     if (recorder) return;
+    if (hands) endChat();
     interrupt();
     state("Listening");
-    const mine = recorder = record(() => stopTalking());
+    const mine = recorder = record(() => stopTalking(), hands ? null : untilQuiet());
     mine.then(() => recorder === mine && tone("listening")).catch(() => {}); // stopTalking() reports it.
   }
   async function stopTalking() {
@@ -312,6 +387,7 @@ export function createListening(reader) {
     let said;
     try {
       const { recording, seconds, silent } = await (await mic)();
+      if (chat && (silent || !chat.spoke)) return endChat(true); // They had nothing more to say.
       tone("heard");
       if (seconds < 0.4) {
         state();
@@ -328,16 +404,90 @@ export function createListening(reader) {
       tone("sorry");
       state();
       await tell(error.message);
+      if (chat) return state("Paused"); // Listening again would fail again. The microphone button tries once more.
       return goOn(mine);
     }
     state();
     if (said.text) { // It went wrong, and this says how.
       await tell(said.text);
+      if (chat) return state("Paused");
       return goOn(mine);
+    }
+    if (chat) {
+      $("chat-heard").textContent = `“${said.heard}”`;
+      $("chat-heard").lang = said.language || "";
+      $("chat-text").textContent = "";
     }
     if (isOpen()) $("eyes-text").textContent = `“${said.heard}”`;
     obey(said);
   }
+
+  /* Talking with the book: tap once, then speak. It answers and listens again, until the reader is quiet or closes it. */
+
+  /** Watches the loudness, moves the bars, and stops the recording when the reader has finished. */
+  function untilQuiet() {
+    const mine = chat;
+    mine.spoke = false;
+    const watch = listener(() => { mine.spoke = true; }, () => stopTalking());
+    return (level) => {
+      if (mine !== chat || !recorder) return;
+      $("chat-bars").style.setProperty("--loud", Math.min(1, level * 3.2).toFixed(2));
+      watch(level);
+    };
+  }
+
+  function startChat() {
+    if (isOpen()) return startTalking();
+    if (chat && recorder) return stopTalking(); // Send it now.
+    if (!chat) {
+      reader.unlock();
+      chat = {};
+      wasPlaying = false;
+      $("chat").hidden = false;
+      $("chat-heard").textContent = "";
+    }
+    chat.about = reader.about(true);
+    $("chat-text").textContent = chat.about ? `About: “${chat.about.length > 90 ? `${chat.about.slice(0, 90)}…` : chat.about}”` : "";
+    $("chat-text").lang = "";
+    startTalking(false);
+  }
+  /** After an answer: listen again, unless the story was being read. Then it goes on. */
+  function chatOn(mine) {
+    if (mine !== busy || !chat) return;
+    if (wasPlaying && !noting) return endChat(true);
+    reader.about(true);
+    startTalking(false);
+  }
+  /** goingOn: read the story again if it was being read. */
+  function endChat(goingOn = false) {
+    if (!chat) return;
+    chat = null;
+    noting = false;
+    hush();
+    busy++;
+    recorder?.then((stop) => stop()).catch(() => {});
+    recorder = null;
+    $("chat").hidden = true;
+    reader.about(false);
+    state();
+    if (goingOn && wasPlaying) reader.play();
+    wasPlaying = false;
+  }
+  async function tellInChat(text, language, brief) {
+    const mine = chat;
+    if (!text) return;
+    $("chat-text").textContent = text;
+    $("chat-text").lang = language;
+    reader.announce(text);
+    state("Speaking");
+    // A short “Bookmarked” is not worth paying the storyteller for.
+    if (brief && !deviceVoice(language)) await new Promise((done) => setTimeout(done, 1400));
+    else await say(text, language, { clip: reader.clip });
+    if (mine === chat && mine) state();
+  }
+  $("mic").addEventListener("click", startChat);
+  $("chat-go").addEventListener("click", startChat);
+  $("chat-close").addEventListener("click", () => endChat());
 
   /* The screen of eyes-free mode */
 
@@ -346,12 +496,17 @@ export function createListening(reader) {
     shownState = name || (reader.playing() ? "Playing" : "Paused");
     $("eyes-state").textContent = shownState;
     box.dataset.state = shownState.toLowerCase();
+    $("chat").dataset.state = shownState.toLowerCase();
+    $("chat-state").textContent = { Listening: "Listening…", Thinking: "Thinking…", Speaking: "" }[shownState] ?? (chat ? "Tap the microphone to speak" : "");
+    $("chat-go").ariaLabel = recorder ? "Send what I said" : "Speak";
+    $("mic").setAttribute("aria-pressed", Boolean(chat));
     $("eyes-ask").textContent = recorder ? "Stop and send" : "Ask";
     reader.talking?.(Boolean(recorder));
   }
 
   async function open() {
     if (isOpen()) return;
+    endChat();
     const going = reader.playing();
     if (going) reader.pause();
     box.showModal();
@@ -398,7 +553,7 @@ export function createListening(reader) {
     most = Math.max(most, fingers.size);
     try { big.setPointerCapture(event.pointerId); } catch { /* It has already gone. */ }
     clearTimeout(holding);
-    if (fingers.size === 1) holding = setTimeout(startTalking, 480);
+    if (fingers.size === 1) holding = setTimeout(() => startTalking(), 480);
   });
   big.addEventListener("pointermove", (event) => {
     const from = fingers.get(event.pointerId);
@@ -464,13 +619,14 @@ export function createListening(reader) {
     event.preventDefault();
   });
   addEventListener("keyup", (event) => {
-    if (event.key.toLowerCase() === "v") stopTalking();
+    if (event.key.toLowerCase() === "v" && !chat) stopTalking();
   });
-  addEventListener("blur", () => recorder && !isOpen() && stopTalking());
+  addEventListener("blur", () => recorder && !isOpen() && !chat && stopTalking());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) endChat(); });
 
   return {
-    open, close, isOpen, startTalking, stopTalking, does: (name) => actions[name](),
+    open, close, isOpen, startChat, endChat, chatting: () => Boolean(chat), startTalking: () => startTalking(), stopTalking, does: (name) => actions[name](),
     /** app.js says when the voice starts, stops or changes. */
-    update: () => { if (!recorder && shownState !== "Thinking") state(); },
+    update: () => { if (!recorder && !chat && shownState !== "Thinking") state(); },
   };
 }

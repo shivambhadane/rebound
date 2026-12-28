@@ -88,14 +88,39 @@ def speak(client, recording=b"sound", mime="audio/webm;codecs=opus", seconds="2"
     ("Next page", "next_page", 0.4, "unclear"),  # Nothing happens by mistake.
     ("Who is Meera?", "question", 0.38, "question"),  # Answering changes nothing, so it may try.
     ("मीरा कौन है?", "next_page", 0.3, "question"),
-    ("Explain this", "explain", 0.4, "explain"),
+    ("Explain that line again", "explain", 0.4, "explain"),
+    ("Why did the window open?", "explain", 0.36, "question"),  # It is about the story.
 ])
 def test_what_was_spoken(client, server, words, picked, sure, wanted):  # noqa: F811
     seen, replies = server
     replies["speech-to-text"] = 200, {"request_id": "r", "transcript": words, "language_code": "hi-IN"}
-    replies["systemone"] = choice(command=(picked, sure))
+    replies["systemone"] = choice(command=(picked, sure), pen=("none", 0.9), into=("none", 0.9))
     assert speak(client).json() == {"heard": words, "language": "hi-IN", "command": wanted}
     assert b"saaras:v4" in seen[0].read()
+
+
+@pytest.mark.parametrize("words, wanted", [
+    ("What does this mean?", "explain"), ("इसका मतलब क्या है?", "explain"), ("याचा अर्थ काय?", "explain"), ("Undo that.", "undo"),
+])
+def test_everyday_sayings_need_no_choice(client, server, words, wanted):  # noqa: F811
+    seen, replies = server
+    replies["speech-to-text"] = 200, {"request_id": "r", "transcript": words, "language_code": "hi-IN"}
+    assert speak(client).json()["command"] == wanted
+    assert len(seen) == 1  # The recording only.
+
+
+@pytest.mark.parametrize("words, command, pen, into, more", [
+    ("Highlight this in pink", "highlight", ("pink", 0.9), ("none", 0.9), {"pen": "pink"}),
+    ("Highlight this", "highlight", ("green", 0.4), ("none", 0.9), {}),  # Not sure, so the reader's own colour is used.
+    ("इसे मराठी में बताओ", "translate", ("none", 0.9), ("mr-IN", 0.8), {"into": "mr-IN"}),
+    ("Next page", "next_page", ("pink", 0.9), ("mr-IN", 0.9), {}),  # Neither belongs to this command.
+])
+def test_the_colour_and_the_language_that_were_spoken(client, server, words, command, pen, into, more):  # noqa: F811
+    seen, replies = server
+    replies["speech-to-text"] = 200, {"request_id": "r", "transcript": words, "language_code": "hi-IN"}
+    replies["systemone"] = choice(command=(command, 0.9), pen=pen, into=into)
+    assert speak(client).json() == {"heard": words, "language": "hi-IN", "command": command, **more}
+    assert len(seen) == 2  # One recording and one choice, whatever was asked.
 
 
 def test_silence_is_not_sent_on(client, server):  # noqa: F811

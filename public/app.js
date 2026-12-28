@@ -4,6 +4,7 @@ import * as library from "./library.js";
 import { SILENCE, createListening, deviceVoice, hushDevice, say, utter } from "./listen.js";
 import { PENS, RIBBONS, closeMenu, openMenu, swatches } from "./menu.js";
 import { addOwnBooks, describe, showLibrary } from "./shelves.js";
+import { createRebound } from "./rebound.js";
 import { chaptersOf, createStory } from "./story.js";
 import { add, compose, fileOf, pagesOf, readScans, readyBook, request, send, wanted } from "./shelf.js";
 
@@ -204,6 +205,9 @@ let blocks = []; // Every title and paragraph: { kind, source, note, unread, fir
 let current = -1; // Position in sentences.
 let place = 0; // The sentence that says where the reader is.
 let marks = new Map(); // The colour of each highlighted position.
+let spans = new Map(); // The parts of it that are highlighted, as [from, to] letters. Without one, the whole line is.
+let selected = null; // The words the reader has selected: { from: { i, at }, to: { i, at } }, by position and letter.
+let undo = []; // What the reader kept before each change, newest last.
 let bookmarks = new Map(); // The ribbon on each bookmarked page, by the key of its first line, so a new text size does not move it.
 let notes = {}; // The reader's own words, by the key of their line.
 let savedWords = []; // { word, key, meaning, language }
@@ -264,11 +268,15 @@ function chapterLeft() {
   return `${minutes} min left in this chapter`;
 }
 
+const ENOUGH = 4; // Lines read before there is something to forget.
+
 async function startReading(found, line) {
   const thisVisit = visit;
   outline = [];
+  rebound.close();
   setText(found);
   book = found;
+  helper.useSaved(book.id === "sample" ? "sample/help.json" : "");
   document.title = `${book.title} · Rebound`;
   $("book-title").textContent = book.title;
   $("book-title").lang = $("story").lang = book.language;
@@ -279,6 +287,9 @@ async function startReading(found, line) {
   const kept = recall(book.id) || {};
   // Highlights and bookmarks saved before there were colours are yellow and red.
   marks = new Map((kept.marks || []).map((key) => [positionOf(key), kept.colours?.[key] || "yellow"]).filter(([position]) => sentences[position]));
+  spans = new Map(Object.entries(kept.spans || {}).map(([key, parts]) => [positionOf(key), parts]).filter(([position]) => marks.has(position)));
+  selected = null;
+  undo = [];
   bookmarks = new Map((kept.bookmarks || []).map((key) => [key, kept.ribbons?.[key] || "red"]));
   notes = { ...kept.notes };
   savedWords = [...(kept.words || [])];
@@ -301,6 +312,8 @@ async function startReading(found, line) {
   scrollTo(0, 0);
   $("story").focus({ preventScroll: true });
   announce(`Your book is ready. ${whereAmI()} Press Space to listen.`);
+  // The sample asks at once, so that anyone can try it.
+  if (settings.rebounds && !line && place >= ENOUGH) rebound.welcome(book.id === "sample" ? 0 : kept.opened || 0);
   if (found.ready) return;
   // The PDF's own list of chapters can come a moment later.
   const list = await fileOf(found.id).then((file) => file?.chapters()).catch(() => []);
@@ -360,10 +373,13 @@ async function refill() {
   const at = pageOnShow();
   const onlyNote = visible().length && !sentences.some((_, position) => onShow(position));
   const [placeKey, currentKey, chosenKey] = [place, current, chosen?.position].map(keyOf);
-  const markKeys = [...marks].map(([position, colour]) => [keyOf(position), colour]);
+  const markKeys = [...marks].map(([position, colour]) => [keyOf(position), colour, spans.get(position)]);
   const closed = Boolean(paper?.closed());
   setText(book);
   marks = new Map(markKeys.map(([key, colour]) => [positionOf(key), colour]).filter(([position]) => position !== undefined));
+  spans = new Map(markKeys.map(([key, , parts]) => [positionOf(key), parts]).filter(([position, parts]) => position !== undefined && parts));
+  selected = null;
+  undo = []; // The positions it holds have moved.
   moods.clear();
   current = positionOf(currentKey) ?? -1;
   if (chosen) chosen.position = positionOf(chosenKey) ?? 0;
@@ -389,12 +405,13 @@ async function openPaper(closed) {
       const { createBook } = await import("./book.js");
       paper = createBook($("paper"), {
         change: arrive, tap: tapWord, miss: missed, hand: letGo, lost: losePaper, zoom: (step) => zoomBy(step),
-        corner: (leaf, x, y) => ribbonMenu(leaf, { x, y }),
+        corner: (leaf, x, y) => ribbonMenu(leaf, { x, y }), range: (range, x, y) => chooseRange(range, { x, y }),
       });
     }
     if (!paper) return;
     paper.sound(settings.sound);
     paper.light(settings.light);
+    paper.marker(marking);
     await fillPaper(closed);
   } catch (error) {
     console.error("The 3D book could not start:", error);
@@ -426,7 +443,7 @@ async function fillPaper(closed) {
 /** Put highlights, notes and ribbons on the paper. */
 function showKeepsakes() {
   paper?.keepsakes({
-    marks,
+    marks, spans,
     notes: new Set(Object.keys(notes).map(positionOf).filter((position) => position !== undefined)),
     pages: [...bookmarks].map(([key, colour]) => [sentences[positionOf(key)]?.leaf, colour]).filter(([leaf]) => leaf !== undefined),
   });
@@ -436,12 +453,20 @@ function showKeepsakes() {
 function dress(span) {
   const position = Number(span.dataset.position);
   const colour = marks.get(position);
+  const parts = colour && spans.get(position);
   span.classList.toggle("marked", Boolean(colour));
+  span.classList.toggle("in-part", Boolean(parts));
+  for (const word of span.querySelectorAll(".word")) {
+    const at = Number(word.dataset.start);
+    const part = parts && parts.find(([from, to]) => at < to && at + word.textContent.length > from);
+    word.classList.toggle("in", Boolean(part));
+    word.classList.toggle("last", Boolean(part) && at + word.textContent.length >= part[1] - 1);
+  }
   if (colour) span.dataset.pen = colour;
   else delete span.dataset.pen;
   const noted = Boolean(notes[sentences[position].key]);
   span.classList.toggle("noted", noted);
-  const said = [colour && `Highlighted, ${PENS[colour].name.toLowerCase()}`, noted && "Has a note"].filter(Boolean).join(". ");
+  const said = [colour && `${parts ? `Highlighted: “${markedText(position)}”` : "Highlighted"}, ${PENS[colour].name.toLowerCase()}`, noted && "Has a note"].filter(Boolean).join(". ");
   if (said) span.setAttribute("aria-description", said);
   else span.removeAttribute("aria-description");
 }
@@ -453,6 +478,7 @@ function showView() {
   for (const button of document.querySelectorAll(".view")) button.textContent = ownPages ? "Large text" : "Real pages";
 }
 for (const button of document.querySelectorAll(".view")) button.addEventListener("click", async () => {
+  if ($("more").open) $("more").close();
   settings.view = ownPages ? "text" : "pages";
   remember("settings", settings);
   letGo();
@@ -488,7 +514,6 @@ function fillStory(wantedBlocks, wanted) {
       if (!wanted(position)) continue;
       const span = sentences[position].span = make("span", "", "sentence");
       span.dataset.position = position;
-      dress(span);
       let start = 0;
       for (const { text, isWord } of helper.words(sentences[position].text, book.language)) {
         const piece = isWord ? make("span", text, "word") : text;
@@ -496,6 +521,7 @@ function fillStory(wantedBlocks, wanted) {
         start += text.length;
         span.append(piece);
       }
+      dress(span);
       block.append(span, " ");
     }
     return block;
@@ -507,6 +533,7 @@ function keepPlace() {
   const at = place ? sentences[place]?.at ?? 0 : 0;
   const coloured = [...marks].map(([position, colour]) => [sentences[position].key, colour]);
   const kept = {
+    spans: Object.fromEntries([...spans].map(([position, parts]) => [sentences[position].key, parts])),
     marks: coloured.map(([key]) => key), colours: Object.fromEntries(coloured), place: sentences[place]?.key ?? 0,
     bookmarks: [...bookmarks.keys()], ribbons: Object.fromEntries(bookmarks), notes, words: savedWords, share: letters ? at / letters : 0, left: Math.round(letters - at), done,
     opened,
@@ -768,6 +795,7 @@ function markCurrent() {
 /** Choose a sentence. Listen will start here. */
 function select(position) {
   if (!sentences[position]) return;
+  dropRange();
   if (state !== "idle") stop();
   current = place = position;
   if (onShow(position)) markCurrent();
@@ -806,7 +834,7 @@ $("steps").addEventListener("keydown", (event) => {
 const LIGHTS = ["morning", "shade", "lamp", "candle", "moon"];
 const settings = {
   light: "lamp", size: 0, sound: true, speed: 1, view: "pages", helpLanguage: "", pen: "yellow", ribbon: "red",
-  voice: "story", moods: true, keys: true, knowsEyes: false, ...recall("settings"),
+  voice: "story", moods: true, keys: true, rebounds: true, knowsEyes: false, ...recall("settings"),
 };
 
 function setLight(light) {
@@ -1096,6 +1124,7 @@ function chooseWord(span) {
 /** A tap on the paper: offset is the letter of the sentence that was touched. */
 function tapWord(position, offset, x, y) {
   select(position);
+  if (marking) return paint(wholeLine(position)); // The highlighter is out, so a tap marks the line.
   const words = [...sentences[position].span.querySelectorAll(".word")];
   // Punctuation belongs to the word before it.
   const word = words.findLast((other) => Number(other.dataset.start) <= offset) || words[0];
@@ -1117,35 +1146,214 @@ function lineMenu(position, word, at) {
   const note = notes[key];
   const row = make("div", "", "row-of");
   row.append(...[word && button("Meaning", () => explain(word, position)), button("Listen", () => speak(position)),
-    button(note ? "Edit note" : "Note", () => writeNote(key))].filter(Boolean));
+    button(note ? "Edit note" : "Note", () => writeNote(key)), button("Bookmark", () => toast(bookmarkLine(position), true))].filter(Boolean));
   openMenu(word ? `“${word}” and its line` : "This line", [
     note && make("p", note.length > 90 ? `${note.slice(0, 90)}…` : note, "written"), row,
     swatches("Highlight the line", PENS, marks.get(position), (colour) => {
-      highlight(position, colour);
       closeMenu(true);
+      toast(highlight(position, colour), true);
     }),
   ], at);
+}
+
+/* Selecting and highlighting: words, lines or whole paragraphs. */
+
+const wholeLine = (position) => ({ from: { i: position, at: 0 }, to: { i: position, at: sentences[position].text.length } });
+
+/** The letters of each line inside a range: [position, from, to]. */
+function linesOf({ from, to }) {
+  const lines = [];
+  for (let i = from.i; i <= to.i; i++) lines.push([i, i === from.i ? from.at : 0, i === to.i ? to.at : sentences[i].text.length]);
+  return lines;
+}
+const textOf = (range) => linesOf(range).map(([i, from, to]) => sentences[i].text.slice(from, to)).join(" ").trim();
+/** The words of a line that are highlighted. */
+const markedText = (position) => (spans.get(position) || [[0]]).map(([from, to]) => sentences[position].text.slice(from, to).trim()).join(" … ");
+
+/** What “this” means now: the words the reader selected, or their line. */
+const chosenRange = () => selected || (sentences[anchor()] ? wholeLine(anchor()) : null);
+
+function dropRange() {
+  if (!selected) return;
+  selected = null;
+  paper?.choose(null);
+}
+
+/** Remember how things are, so that the next change can be undone. */
+function beforeChange() {
+  undo.push({ marks: new Map(marks), spans: new Map(spans), notes: { ...notes }, bookmarks: new Map(bookmarks) });
+  if (undo.length > 30) undo.shift();
+}
+function undoLast() {
+  const before = undo.pop();
+  if (!before) return "There is nothing to undo.";
+  ({ marks, spans, notes, bookmarks } = before);
+  keptChanged();
+  return "Undone";
+}
+function keptChanged() {
+  showKeepsakes();
+  showSigns();
+  keepPlace();
+  if (tab === "marks" && !writing) showTab("marks");
+}
+
+/** Colour every word in a range. Words next to each other become one highlight. A line has one colour. */
+function highlightRange(range, colour) {
+  beforeChange();
+  for (const [i, from, to] of linesOf(range)) {
+    const { text } = sentences[i];
+    const before = marks.has(i) ? spans.get(i) || [[0, text.length]] : [];
+    const joined = [...before, [from, to]].sort((a, b) => a[0] - b[0]).reduce((all, part) => {
+      const last = all.at(-1);
+      // Only spaces and signs between two parts: they are one.
+      if (last && !/[\p{L}\p{N}]/u.test(text.slice(last[1], part[0]))) last[1] = Math.max(last[1], part[1]);
+      else all.push([...part]);
+      return all;
+    }, []);
+    marks.set(i, colour);
+    const bare = (words) => !/[\p{L}\p{N}]/u.test(words);
+    if (joined.length === 1 && bare(text.slice(0, joined[0][0])) && bare(text.slice(joined[0][1]))) spans.delete(i);
+    else spans.set(i, joined);
+  }
+  settings.pen = colour;
+  remember("settings", settings);
+  showPen();
+  keptChanged();
+  const said = `Highlighted in ${PENS[colour].name.toLowerCase()}: ${PENS[colour].means}`;
+  announce(said);
+  return said;
+}
+/** Take the highlight off every line that a range touches. */
+function clearRange(range) {
+  const lines = linesOf(range).filter(([i]) => marks.has(i));
+  if (!lines.length) return "There is no highlight here.";
+  beforeChange();
+  for (const [i] of lines) {
+    marks.delete(i);
+    spans.delete(i);
+  }
+  keptChanged();
+  announce("Highlight removed");
+  return "Highlight removed";
 }
 
 /** Highlight a line, or take the highlight away when it already has this colour. */
 function highlight(position, colour) {
   if (!sentences[position]) return "There is no line here to highlight.";
-  if (marks.get(position) === colour) marks.delete(position);
-  else {
-    marks.set(position, colour);
+  const range = wholeLine(position);
+  return marks.get(position) === colour && !spans.has(position) ? clearRange(range) : highlightRange(range, colour);
+}
+
+/** The reader's place is here now, but the reading light must not cover the colour. */
+function showOnly({ from }) {
+  place = from.i;
+  current = -1;
+  markCurrent();
+  keepPlace();
+}
+
+/** The highlighter is in the reader's hand: what they touch is coloured at once. */
+function paint(range) {
+  dropRange();
+  showOnly(range);
+  toast(highlightRange(range, settings.pen), true);
+}
+
+/** The reader selected some words. */
+function chooseRange(range, at) {
+  if (marking) return paint(range);
+  chooseWord(null);
+  showOnly(range);
+  selected = range;
+  paper?.choose(range);
+  const text = textOf(range);
+  const inside = linesOf(range);
+  const coloured = inside.every(([i]) => marks.has(i)) ? marks.get(range.from.i) : "";
+  const run = (name, work) => {
+    const one = make("button", name);
+    one.addEventListener("click", () => {
+      closeMenu(true);
+      work();
+    });
+    return one;
+  };
+  const row = make("div", "", "row-of");
+  const short = inside.length === 1 && text.length <= 60;
+  row.append(...[
+    short ? run("Meaning", () => explainWords(text, range.from.i)) : run("Explain", () => helpWith("explain", range)),
+    run("Translate", () => helpWith("translate", range)), run("Listen", () => speak(range.from.i)),
+    run("Note", () => writeNote(sentences[range.from.i].key)),
+    inside.some(([i]) => marks.has(i)) && run("Clear", () => toast(clearRange(range), true)),
+  ].filter(Boolean));
+  openMenu("The words you selected", [swatches("Highlight them", PENS, coloured, (colour) => {
+    closeMenu(true);
+    dropRange();
+    toast(highlightRange(range, colour), true);
+  }), row], at);
+  announce(`Selected: ${text.slice(0, 200)}`);
+}
+/** select() would drop the words, so this keeps them in front of the reader. */
+function explainWords(word, position) {
+  chosen = { word, position };
+  openHelp(true);
+  showTab("word");
+}
+
+/** The words of a range with what is around them, ready to send. */
+function askAbout(range) {
+  const text = textOf(range).slice(0, 4800);
+  const own = around(sentences[range.from.i]);
+  return { text, paragraph: own.includes(text) ? own : text };
+}
+function helpWith(action, range) {
+  const { text, paragraph } = askAbout(range);
+  const { language, helpLanguage } = languages();
+  chosen = null;
+  openHelp(true);
+  showTab("word");
+  if (action === "translate" && language === helpLanguage) {
+    $("panel").replaceChildren(make("p", "Choose another language under “Help in”, then select the words again."));
+    return $("help-language").focus();
+  }
+  answerIn("", () => action === "translate" ? helper.translate({ text, language, helpLanguage })
+    : helper.help({ action, text, paragraph, language, helpLanguage }), "", helpLanguage);
+}
+
+/* The highlighter: pick it up once, then every drag or tap colours. */
+
+let marking = false;
+function showPen() {
+  $("marker").setAttribute("aria-pressed", marking);
+  $("marker").dataset.colour = settings.pen;
+  $("marker").title = $("marker").ariaLabel = `Highlighter, ${PENS[settings.pen].name.toLowerCase()}`;
+}
+function setMarking(on) {
+  marking = on;
+  dropRange();
+  showPen();
+  paper?.marker(on);
+  $("reader").classList.toggle("marking", on);
+}
+$("marker").addEventListener("click", (event) => {
+  if (marking) {
+    setMarking(false);
+    return toast("Highlighter put away");
+  }
+  setMarking(true);
+  const at = { ...beside(event.currentTarget), focus: !event.detail };
+  openMenu("Colour of the highlighter", [swatches("Colour of the highlighter", PENS, settings.pen, (colour) => {
     settings.pen = colour;
     remember("settings", settings);
-  }
-  showKeepsakes();
-  keepPlace();
-  if (tab === "marks") showTab("marks");
-  const said = marks.has(position) ? `Highlighted in ${PENS[colour].name.toLowerCase()}: ${PENS[colour].means}` : "Highlight removed";
-  announce(said);
-  return said;
-}
+    showPen();
+    closeMenu(true);
+  })], at);
+  toast("Drag over words to colour them, or tap a line. Press the pen again to stop.");
+});
 
 /** A tap that touched no word. */
 function missed() {
+  dropRange();
   if (closeMenu()) return;
   if (whole) return wakeControls();
   if (!ownPages || !visible().length || paper.tappable()) return;
@@ -1192,15 +1400,35 @@ $("story").addEventListener("click", (event) => {
   // A screen reader clicks without a real pointer, and then the keyboard goes into the menu.
   lineMenu(position, word?.textContent, event.detail && !paper ? { x: event.clientX, y: event.clientY } : { ...beside(span), focus: true });
 });
-// A phrase selected inside one sentence.
-$("story").addEventListener("mouseup", () => {
+// The plain reader: words selected the way the browser does it.
+function rangeInText() {
   const selection = getSelection();
-  const phrase = selection.toString().trim();
-  const span = selection.anchorNode?.parentElement?.closest(".sentence");
-  if (!phrase || phrase.length > 100 || !span?.contains(selection.focusNode)) return;
-  chooseWord(null);
-  const box = selection.getRangeAt(0).getBoundingClientRect();
-  lineMenu(Number(span.dataset.position), phrase, { x: box.left + box.width / 2, y: box.top });
+  if (selection.isCollapsed || !selection.rangeCount || !$("story").contains(selection.anchorNode)) return null;
+  const inside = selection.getRangeAt(0);
+  const words = [...$("story").querySelectorAll(".word")].filter((word) => {
+    if (!inside.intersectsNode(word)) return false;
+    const own = document.createRange();
+    own.selectNodeContents(word);
+    // Touching only the edge of a word does not take it.
+    return inside.compareBoundaryPoints(Range.START_TO_END, own) > 0 && inside.compareBoundaryPoints(Range.END_TO_START, own) < 0;
+  });
+  if (!words.length) return null;
+  const end = (word, after) => ({ i: Number(word.closest(".sentence").dataset.position), at: Number(word.dataset.start) + (after ? word.textContent.length : 0) });
+  return { range: { from: end(words[0]), to: end(words.at(-1), true) }, box: inside.getBoundingClientRect() };
+}
+function takeSelection() {
+  const found = rangeInText();
+  if (!found) return;
+  const { range, box } = found;
+  if (marking) getSelection().removeAllRanges();
+  chooseRange(range, { x: box.left + box.width / 2, y: box.top });
+}
+$("story").addEventListener("mouseup", takeSelection);
+// On a phone the selection grows with its handles, so wait until it rests.
+document.addEventListener("selectionchange", () => {
+  clearTimeout(takeSelection.timer);
+  if (paper || !book || !matchMedia("(pointer: coarse)").matches) return;
+  takeSelection.timer = setTimeout(takeSelection, 700);
 });
 
 /* --- Notes and bookmarks --- */
@@ -1216,7 +1444,8 @@ function kept() {
       kind: "bookmark", name: `${RIBBONS[colour]} bookmark`, colour, position: positionOf(key), remove: () => bookmarks.delete(key),
     })),
     ...[...marks].map(([position, colour]) => ({
-      kind: colour, name: `${PENS[colour].name} ${PENS[colour].sign} ${PENS[colour].means}`, colour, position, remove: () => marks.delete(position),
+      kind: colour, name: `${PENS[colour].name} ${PENS[colour].sign} ${PENS[colour].means}`, colour, position, part: spans.has(position) && markedText(position),
+      remove: () => { marks.delete(position); spans.delete(position); },
     })),
     ...savedWords.map((saved) => ({
       kind: "word", name: "Word", position: positionOf(saved.key), word: saved.word, text: saved.meaning, language: saved.language,
@@ -1247,13 +1476,13 @@ function showKept() {
     $("kind").focus();
   });
   label.append(choose);
-  const list = all.filter(({ kind }) => !shownKind || kind === shownKind).map(({ kind, name, colour, position, text, word, language, remove }) => {
+  const list = all.filter(({ kind }) => !shownKind || kind === shownKind).map(({ kind, name, colour, position, part, text, word, language, remove }) => {
     const item = make("div", "", "card kept");
     item.dataset.kind = kind === "bookmark" ? "ribbon" : kind;
     if (colour) item.dataset.colour = colour;
     const link = make("button");
     link.append(make("span", `${name} · Page ${pageOf(position) + 1}`, "note"));
-    const quote = make("span", word || sentences[position].text, "quote");
+    const quote = make("span", word || part || sentences[position].text, "quote");
     quote.lang = book.language;
     link.append(quote);
     if (text) {
@@ -1274,6 +1503,7 @@ function showKept() {
     const away = make("button", "Remove", "line-button");
     away.ariaLabel = `Remove: ${name}, page ${pageOf(position) + 1}`;
     away.addEventListener("click", () => {
+      beforeChange();
       remove();
       showKeepsakes();
       showSigns();
@@ -1352,11 +1582,12 @@ $("write").addEventListener("click", () => writeNote(sentences[anchor()]?.key));
 /** The first line that starts on a page, which its bookmark holds on to. */
 const topOf = (number) => sentences.find((sentence) => sentence.leaf === number)?.key;
 
-function setRibbon(leaf, colour) {
+function setRibbon(leaf, colour, line) {
+  beforeChange();
   const here = [...bookmarks.keys()].filter((key) => sentences[positionOf(key)]?.leaf === leaf);
   for (const key of here) bookmarks.delete(key);
   if (colour) {
-    bookmarks.set(here[0] || topOf(leaf), colour);
+    bookmarks.set(line || here[0] || topOf(leaf), colour);
     settings.ribbon = colour;
     remember("settings", settings);
   }
@@ -1403,6 +1634,13 @@ function toggleBookmark() {
   const leaf = bookmarkLeaf();
   if (leaf === undefined) return "Open the book first.";
   return setRibbon(leaf, bookmarksHere().length ? "" : settings.ribbon);
+}
+/** Bookmark one line: the ribbon goes on its page, and the bookmark leads back to the line itself. */
+function bookmarkLine(position) {
+  const line = sentences[position];
+  if (!line) return "Open the book first.";
+  setRibbon(line.leaf, settings.ribbon, line.key);
+  return `Bookmarked this line on page ${line.leaf + 1}`;
 }
 
 /* --- The original --- */
@@ -1632,6 +1870,7 @@ function finish() {
 async function speak(position) {
   const sentence = sentences[position];
   if (!sentence) return;
+  rebound.close();
   $("audio-message").textContent = "";
   current = place = position;
   if (onShow(position)) markCurrent();
@@ -1781,7 +2020,17 @@ const story = createStory({
   // Everything on the open pages can be seen, so it counts as read. A listener has only got as far as the voice.
   last: () => (ears.isOpen() || !visible().length ? (visible().length ? anchor() : -1) : sentences.findLastIndex((_, position) => onShow(position))),
   place: () => place, pages: total, visible: () => visible().length, pictures: readButtons,
-  startTalking: () => ears.startTalking(), stopTalking: () => ears.stopTalking(),
+  startTalking: () => ears.startTalking(), stopTalking: () => ears.stopTalking(), onShow,
+  test: (area) => story.show(area, async () => {
+    const words = (await rebound.test()) ? "" : "There is not enough story yet to ask about.";
+    if (!words) openHelp(false);
+    return { parts: words ? [make("p", words, "answer")] : [], spoken: words };
+  }),
+});
+
+const rebound = createRebound({
+  question: story.oneQuestion, jump, listen: speak, pageOf, low: (position) => Boolean(paper?.low(position)), announce, home: () => $("story"),
+  quiet: () => !$("reader").hidden && state === "idle" && !ears.isOpen() && !ears.chatting() && !document.querySelector("dialog[open]"),
 });
 
 const inWords = async (question, language) => {
@@ -1789,6 +2038,15 @@ const inWords = async (question, language) => {
   return found ? { text: found, language } : { text: "I can’t tell from this page.", language: "en-IN" };
 };
 const line = () => sentences[anchor()];
+/** Do something with the words the reader selected, or with their line. */
+const withThis = (work) => {
+  const range = visible().length ? chosenRange() : null;
+  return range ? work(range) : "Open the book first, then ask again.";
+};
+const aboutThis = async (work) => {
+  const range = visible().length ? chosenRange() : null;
+  return range ? work(askAbout(range)) : { text: "Open the book first, then ask again.", language: "en-IN" };
+};
 
 const ears = createListening({
   playing: isPlaying, pause: () => { if (isPlaying()) toggle(); },
@@ -1813,7 +2071,14 @@ const ears = createListening({
     return next ? speak(next.position) : false;
   },
   goToPage, pages: total, where: whereAmI, clip: clipFor,
-  explain: () => inWords(helper.help({ action: "explain", text: line().text, paragraph: around(line()), ...languages() }).then(({ answer }) => answer), languages().helpLanguage),
+  explain: () => aboutThis((text) => inWords(helper.help({ action: "explain", ...text, ...languages() }).then(({ answer }) => answer), languages().helpLanguage)),
+  simplify: () => aboutThis((text) => inWords(helper.help({ action: "simplify", ...text, ...languages() }).then(({ answer }) => answer), book.language)),
+  translate: (into) => aboutThis(({ text }) => {
+    const { language, helpLanguage } = languages();
+    const to = into || helpLanguage;
+    if (to === language) return { text: "Into which language? Say, for example: translate this into Hindi.", language: "en-IN" };
+    return inWords(helper.translate({ text, language, helpLanguage: to }).then(({ answer }) => answer), to);
+  }),
   summarise: () => {
     const text = textOnShow();
     if (!text) return inWords("");
@@ -1821,7 +2086,7 @@ const ears = createListening({
   },
   recap: () => inWords(story.recap().then((points) => points.join(" ")), languages().helpLanguage),
   async ask(question, language) {
-    if (!ears.isOpen()) {
+    if (!ears.isOpen() && !ears.chatting()) {
       openHelp(true);
       showTab("story");
       $("question").value = question;
@@ -1831,7 +2096,30 @@ const ears = createListening({
     const found = await story.answer(question, language);
     return found ? { text: found.text, language: language || languages().helpLanguage } : { text: story.NOT_YET, language: "en-IN" };
   },
-  highlight: () => highlight(anchor(), settings.pen), bookmark: toggleBookmark,
+  // Spoken words never take something away by surprise: only “remove” does.
+  highlight: (pen) => withThis((range) => highlightRange(range, pen || settings.pen)),
+  unhighlight: () => withThis(clearRange),
+  bookmark: () => withThis(({ from }) => bookmarkLine(from.i)),
+  unbookmark: () => (bookmarksHere().length ? toggleBookmark() : "There is no bookmark on this page."),
+  undo: undoLast,
+  note: (text) => withThis(({ from: { i } }) => {
+    const { key } = sentences[i];
+    beforeChange();
+    notes[key] = notes[key] ? `${notes[key]}\n${text}` : text;
+    keptChanged();
+    return `Note saved: ${text}`;
+  }),
+  announce,
+  /** Light the words that “this” means while the reader talks, and give them back. */
+  about(on) {
+    if (!on) {
+      if (!selected) paper?.choose(null);
+      return "";
+    }
+    const range = visible().length ? chosenRange() : null;
+    if (range) paper?.choose(range);
+    return range ? textOf(range) : "";
+  },
   speed: changeSpeed,
   show(text, language, brief) {
     if (!text) return;
@@ -1911,13 +2199,16 @@ for (const button of document.querySelectorAll(".full")) button.addEventListener
 });
 
 /** A short message over the book. It is announced too, so nobody has to catch it. */
-function toast(text) {
+function toast(text, canUndo = false) {
   announce(text);
-  $("toast").textContent = text;
+  $("toast-text").textContent = text;
+  $("undo").hidden = !canUndo || !undo.length;
   $("toast").hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => { $("toast").hidden = true; }, 3000 + text.length * 45);
 }
+
+$("undo").addEventListener("click", () => toast(undoLast()));
 
 /* --- More --- */
 
@@ -1933,6 +2224,7 @@ $("more").addEventListener("click", (event) => { if (event.target === $("more"))
 $("voice").value = settings.voice;
 $("moods").checked = settings.moods;
 $("keys").checked = settings.keys;
+$("rebounds").checked = settings.rebounds;
 $("voice").addEventListener("change", () => {
   settings.voice = $("voice").value;
   instead = false;
@@ -1940,7 +2232,7 @@ $("voice").addEventListener("change", () => {
   if (book && settings.voice === "device" && !deviceVoice(book.language)) announce("This device has no voice for this language.");
   if (isPlaying()) speak(current);
 });
-for (const name of ["moods", "keys"]) $(name).addEventListener("change", () => {
+for (const name of ["moods", "keys", "rebounds"]) $(name).addEventListener("change", () => {
   settings[name] = $(name).checked;
   remember("settings", settings);
   if (name === "moods") setPace();
@@ -1952,11 +2244,22 @@ for (const name of ["moods", "keys"]) $(name).addEventListener("change", () => {
 const KEYS = {
   f: () => setWhole(!whole), e: () => ears.open(), "?": () => showMore(true),
   r: () => ears.does("repeat"), w: () => toast(whereAmI()), x: () => ears.does("explain"),
-  s: () => ears.does("summarise"), c: () => ears.does("recap"), b: () => toast(toggleBookmark()), h: () => toast(highlight(anchor(), marks.get(anchor()) || settings.pen)),
+  s: () => ears.does("summarise"), c: () => ears.does("recap"), b: () => toast(toggleBookmark(), true), u: () => toast(undoLast()), g: () => $("marker").click(),
+  h() {
+    if (!selected) return toast(highlight(anchor(), marks.get(anchor()) || settings.pen), true);
+    const range = selected;
+    closeMenu();
+    paint(range);
+  },
   n: () => writeNote(line()?.key), "+": () => toast(changeSpeed(1)), "=": () => toast(changeSpeed(1)), "-": () => toast(changeSpeed(-1)),
 };
 
 document.addEventListener("keydown", (event) => {
+  if (book && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey && undo.length
+    && !document.querySelector("dialog[open]") && !document.activeElement.matches("textarea, input, select")) {
+    event.preventDefault();
+    return toast(undoLast());
+  }
   if (!book || document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey) return;
   const focused = document.activeElement;
   if (event.key === "Escape" && !$("note-box").hidden) return closeNote();
@@ -1966,14 +2269,16 @@ document.addEventListener("keydown", (event) => {
     if (!event.repeat) toggle();
   }
   if (event.key === "Escape") {
-    if (closeMenu(true)) return;
+    if (ears.chatting()) return ears.endChat();
+    if (closeMenu(true)) return dropRange();
+    if (marking) return setMarking(false);
     if ($("help").classList.contains("open")) return $("help-close").click();
     if (whole) return setWhole(false);
   }
   const key = event.key.toLowerCase();
   const inLine = focused.classList.contains("sentence");
   if (key === "v" && settings.keys) {
-    if (!event.repeat) ears.startTalking();
+    if (!event.repeat && !ears.chatting()) ears.startTalking();
     return;
   }
   // On a line, H, N and B work even when the other keys are off, as they cannot clash there.
@@ -2027,4 +2332,5 @@ $("reader").addEventListener("click", (event) => {
   if (event.detail > 0) event.target.closest("button")?.blur();
 });
 
+showPen();
 openBook();

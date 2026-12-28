@@ -148,3 +148,13 @@ def test_a_summary_has_a_start_a_middle_and_an_end(client, server):  # noqa: F81
     server[1]["completions"] = reply({"unsure": False, "start": "She ran. She fell.", "middle": "She hid.", "end": "She hid."})
     body = {"action": "summarise", "text": "It ran. It hid. It ate. It slept.", "language": "en-IN", "help_language": "en-IN"}
     assert client.post("/api/help", json=body).json()["answer"] == "She ran. She hid."
+
+
+def test_a_summary_cannot_be_refused(client, server):  # noqa: F811
+    # The model called half of all long or old-fashioned texts unsure, though every word was there.
+    seen, replies = server
+    replies["completions"] = reply({"start": "It ran.", "middle": "It hid.", "end": "It slept."})
+    body = {"action": "summarise", "text": "It ran. It hid. It ate. It slept.", "language": "en-IN", "help_language": "en-IN"}
+    assert client.post("/api/help", json=body).json() == {"unsure": False, "answer": "It ran. It hid. It slept."}
+    sent = json.loads(seen[0].read())
+    assert "unsure" not in json.dumps(sent)

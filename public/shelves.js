@@ -53,7 +53,7 @@ function thingsIn(kept) {
     ...(kept.bookmarks || []).map((key) => ({ key, kind: "bookmark", name: "Bookmark", ribbon: kept.ribbons?.[key] || "red" })),
     ...(kept.marks || []).filter((key) => typeof key === "string").map((key) => {
       const pen = PENS[kept.colours?.[key]] || PENS.yellow;
-      return { key, kind: "highlight", name: `Highlight ${pen.sign} ${pen.means}`, colour: kept.colours?.[key] || "yellow" };
+      return { key, kind: "highlight", name: `Highlight ${pen.sign} ${pen.means}`, colour: kept.colours?.[key] || "yellow", parts: kept.spans?.[key] };
     }),
     ...(kept.words || []).map(({ key, word, meaning, language }) => ({ key, kind: "word", name: "Word", word, text: meaning, language })),
   ];
@@ -158,9 +158,9 @@ function reset(book, kept) {
   box.onclose = () => {
     const choice = box.returnValue;
     if (!choice) return; // Cancelled: the browser puts the keyboard back on Reset.
-    const { notes, bookmarks, ribbons, marks, colours, words } = library.recall(book.id) || {};
+    const { notes, bookmarks, ribbons, marks, colours, spans, words } = library.recall(book.id) || {};
     // shown: a free book stays in the library even though it is no longer begun.
-    library.remember(book.id, { shown: true, ...(choice === "keep" && { notes, bookmarks, ribbons, marks, colours, words }) });
+    library.remember(book.id, { shown: true, ...(choice === "keep" && { notes, bookmarks, ribbons, marks, colours, spans, words }) });
     again(book.id, !things ? "Book reset." : choice === "keep" ? "Book reset. Your notes are kept." : "Book reset. Your notes are erased.");
   };
   box.showModal();
@@ -235,14 +235,14 @@ async function keptIn({ book, kept }) {
   const title = make("h2", book.title);
   title.lang = book.language;
   const list = make("ul");
-  list.append(...all.sort((a, b) => order(a.key) - order(b.key)).map(({ key, name, text, word, language, colour, ribbon }) => {
+  list.append(...all.sort((a, b) => order(a.key) - order(b.key)).map(({ key, name, text, word, language, colour, parts, ribbon }) => {
     const item = make("li");
     const link = make("a", "", "card");
     link.href = `#${book.id}@${key}`;
     if (colour || ribbon) link.dataset.colour = colour || ribbon;
     if (ribbon) link.dataset.kind = "ribbon";
     link.append(make("span", `${name} · ${book.ready ? "Part" : "PDF page"} ${parseInt(key, 10)}`, "note"));
-    const quote = make("span", word || lineAt(book, key), "quote");
+    const quote = make("span", word || (parts ? parts.map(([from, to]) => lineAt(book, key).slice(from, to).trim()).join(" … ") : lineAt(book, key)), "quote");
     quote.lang = book.language;
     link.append(quote);
     if (text) {

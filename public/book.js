@@ -179,7 +179,7 @@ const VS = `in vec3 P; in vec3 N; in vec2 T; uniform mat4 VP, SP; uniform mat4 M
 void main(){ vec4 q=M*vec4(P,1.); w=q.xyz; n=mat3(M)*N; t=T; s=SP*(q+vec4(normalize(mat3(M)*N)*.0,0.)); gl_Position=VP*q; }`;
 const FS = `in vec3 w, n; in vec2 t; in vec4 s; out vec4 o;
 uniform int mat; uniform vec3 eye, sun, sunCol, sky, paper, white, ink, mark, cloth; uniform vec4 foot; uniform float exact, tall, thick; uniform float wood, pool, time, taps, kind, flatness, lift; uniform vec2 poolAt;
-uniform sampler2D A, B, desk, shade; uniform vec4 lines[24]; uniform int nLines; uniform vec3 dye; uniform vec4 pick; uniform float sweep;
+uniform sampler2D A, B, desk, shade; uniform vec4 lines[48]; uniform int nLines; uniform vec3 dye; uniform vec4 pick; uniform float sweep;
 ${NOISE}
 float occl(vec3 nn){
   vec3 c=s.xyz/s.w*.5+.5; if(c.x<0.||c.x>1.||c.y<0.||c.y>1.) return 1.;
@@ -588,14 +588,17 @@ export function createBook(view, on) {
   /* ===== Setting the type. Pages near the reader are set ahead of time, so turning never has to wait. ===== */
   const set = new Map(); // page number, 'cover' or 'end' -> { t: picture, ... }
   let marks = new Map(), // the colour of each highlighted sentence
+    spans = new Map(), // the parts that are highlighted, as [from, to] letters, where it is not the whole sentence
+    range = null, // the words under the reader's finger while they select: { from, to }, each { i, at }
+    marker = false, // the highlighter is in the reader's hand: every drag over words paints them
     noted = new Set(), // sentences with a note
     ribbons = new Map(), // the colour of the ribbon on each bookmarked page
     stamp = 0; // counts changes to the first two, which are printed on the page
-  function rowsOf(n, i) {
-    // the lines a sentence takes on a page
+  function rowsOf(n, i, [from, to] = [0, Infinity]) {
+    // the lines a sentence takes on a page, or a part of it by its letters
     const rows = new Map();
     for (const w of pages[n].words)
-      if (w.i === i) {
+      if (w.i === i && w.start < to && w.start + w.text.length > from) {
         const r = rows.get(w.y);
         if (r) r.to = w.x + w.w;
         else rows.set(w.y, { from: w.x, to: w.x + w.w, y: w.y, fs: w.fs });
@@ -605,7 +608,7 @@ export function createBook(view, on) {
   /** The highlighter behind a page's words, and the signs in its margin. k is pixels for each book unit. */
   function pen(g, n, k, colour) {
     for (const [i, name] of marks) {
-      const rows = rowsOf(n, i);
+      const rows = (spans.get(i) || [undefined]).flatMap((part) => rowsOf(n, i, part));
       if (!rows.length) continue;
       g.fillStyle = colour(PENS[name]);
       for (const r of rows) g.fillRect((r.from - 0.6) * k, (r.y - r.fs * 0.84) * k, (r.to - r.from + 1.2) * k, r.fs * 1.14 * k);
@@ -622,7 +625,7 @@ export function createBook(view, on) {
       g.restore();
     };
     for (const i of new Set([...marks.keys(), ...noted])) {
-      const r = rowsOf(n, i)[0];
+      const r = rowsOf(n, i, marks.has(i) ? spans.get(i)?.[0] : undefined)[0] || rowsOf(n, i)[0];
       if (!r) continue;
       const line = pages[n].words.filter((word) => Math.abs(word.y - r.y) < r.fs * 0.3);
       if (marks.has(i)) draw(marks.get(i), Math.max(0.6, Math.min(...line.map(({ x }) => x)) - 4.6), r.y, r.fs);
@@ -828,11 +831,15 @@ export function createBook(view, on) {
   /** The spoken sentence and the chosen word on one page. */
   function lit(n) {
     if (!pages[n]) return {};
+    const chosen = [];
+    if (range)
+      for (let i = range.from.i; i <= range.to.i; i++)
+        chosen.push(...rowsOf(n, i, [i === range.from.i ? range.from.at : 0, i === range.to.i ? range.to.at : Infinity]));
     const out = {
       lines:
-        now < 0
+        now < 0 && !range
           ? []
-          : rowsOf(n, now).map((r) => [
+          : (range ? chosen.slice(0, 48) : rowsOf(n, now)).map((r) => [
               (r.from - 0.7) / W,
               (r.y - r.fs * (file ? 0.86 : 0.98)) / H,
               (r.to + 0.7) / W,
@@ -840,7 +847,7 @@ export function createBook(view, on) {
             ]),
     };
     const w =
-      picked &&
+      picked && !range &&
       pages[n].words.find(
         (word) =>
           word.i === picked.position && picked.start >= word.start && picked.start < word.start + word.text.length,
@@ -1157,7 +1164,7 @@ export function createBook(view, on) {
     return toScreen(x, H / 2 - H * v, z)[0];
   }
   /** The word under a finger, following the curve of the paper. */
-  function wordAt(e) {
+  function wordAt(e, near = false) {
     settleShape();
     const b = view.getBoundingClientRect(),
       t = Math.tan(FOV / 2),
@@ -1191,10 +1198,38 @@ export function createBook(view, on) {
     if (!pages[n] || Math.abs(x) > W) return null;
     const px = x > 0 ? along : W - along,
       py = H / 2 - y;
-    return {
-      px,
-      word: pages[n].words.find((w) => px > w.x - 1 && px < w.x + w.w + 1 && py > w.y - w.fs && py < w.y + w.fs * 0.5),
-    };
+    const under = pages[n].words.find((w) => px > w.x - 1 && px < w.x + w.w + 1 && py > w.y - w.fs && py < w.y + w.fs * 0.5);
+    if (under || !near) return { px, word: under };
+    // A finger wanders between lines and into the margin while it selects, so take the closest word.
+    let best = null,
+      least = Infinity;
+    for (const w of pages[n].words) {
+      if (w.i === null) continue;
+      const far = Math.abs(py - (w.y - w.fs * 0.3)) * 3 + Math.max(0, w.x - px, px - w.x - w.w);
+      if (far < least) [best, least] = [w, far];
+    }
+    const beside = best && Math.abs(py - (best.y - best.fs * 0.3)) < best.fs * 1.1 && px > best.x - 2.5 && px < best.x + best.w + 2.5;
+    return { px, word: best, beside };
+  }
+  /* Selecting: from the word where the finger went down to the word where it is now. */
+  let resting = 0; // the wait for a finger that rests on a word
+  function beginRange(e) {
+    clearTimeout(resting);
+    if (!hold?.word) return;
+    on.hand();
+    drop();
+    hold.range = true;
+    sweep = 1;
+    extend(e);
+    view.classList.add("selecting");
+    try { view.setPointerCapture(e.pointerId); } catch { /* It has already gone. */ }
+  }
+  function extend(e) {
+    const word = wordAt(e, true)?.word;
+    if (!word || word.i === null) return;
+    const ends = [hold.word, word].sort((a, b) => a.i - b.i || a.start - b.start);
+    range = { from: { i: ends[0].i, at: ends[0].start }, to: { i: ends[1].i, at: ends[1].start + ends[1].text.length } };
+    wake();
   }
   function tapped(e) {
     const { px, word } = wordAt(e) || {};
@@ -1357,8 +1392,8 @@ export function createBook(view, on) {
       gl.uniform1f(u.flatness, o.flat);
       gl.uniform1f(u.lift, o.lift);
       gl.uniform4fv(u.pick, o.pick || NO_PICK);
-      gl.uniform1i(u.nLines, Math.min(24, o.lines.length));
-      if (o.lines.length) gl.uniform4fv(u.lines, new Float32Array(o.lines.slice(0, 24).flat()));
+      gl.uniform1i(u.nLines, Math.min(48, o.lines.length));
+      if (o.lines.length) gl.uniform4fv(u.lines, new Float32Array(o.lines.slice(0, 48).flat()));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, o.a);
       gl.activeTexture(gl.TEXTURE1);
@@ -1609,8 +1644,20 @@ export function createBook(view, on) {
       hold.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, far: Math.hypot(e.clientX - hold.x, e.clientY - hold.y) };
       return;
     }
-    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, s, side: s.x > 0 || at === 0 ? 1 : -1, speed: 0 };
+    // Between two lines or two words, the closest word is meant. The margins belong to the page.
+    const touched = at > 0 ? wordAt(e, true) : null;
+    const word = touched && touched.beside !== false ? touched.word : null;
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, s, side: s.x > 0 || at === 0 ? 1 : -1, speed: 0, word: word && word.i !== null ? word : null };
+    // A finger that rests on a word selects. One that moves at once turns the page, unless the highlighter is out.
+    clearTimeout(resting);
+    if (hold.word && e.pointerType !== "mouse" && !marker) resting = setTimeout(() => {
+      beginRange(e);
+      navigator.vibrate?.(12);
+    }, 380);
   });
+  // While a finger selects, the page under it must not scroll.
+  view.addEventListener("touchmove", (e) => { if (hold?.range || (marker && hold?.word)) e.preventDefault(); }, { passive: false });
+  view.addEventListener("contextmenu", (e) => { if (hold?.range) e.preventDefault(); });
   view.addEventListener("pointermove", (e) => {
     const s = onDesk(e);
     if (hold?.pinch) {
@@ -1625,6 +1672,12 @@ export function createBook(view, on) {
       return;
     }
     if (hold && hold.id === e.pointerId) {
+      if (hold.range) return extend(e);
+      if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 6) {
+        clearTimeout(resting);
+        // A mouse on a word selects, as it does everywhere else. The margins still turn the page.
+        if (hold.word && !hold.l && !hold.look && (marker || e.pointerType === "mouse")) return beginRange(e);
+      }
       if (zoom > 1 && at > 0) {
         const [dx, dy] = [e.clientX - hold.x, e.clientY - hold.y];
         if (!hold.look && Math.hypot(dx, dy) < 7) return;
@@ -1713,7 +1766,13 @@ export function createBook(view, on) {
     if (!hold || (hold.id !== e.pointerId && hold.pinch?.id !== e.pointerId)) return;
     const h = hold;
     hold = null;
-    view.classList.remove("held");
+    clearTimeout(resting);
+    view.classList.remove("held", "selecting");
+    if (h.range) {
+      if (e.type === "pointercancel" || !range) choose(null);
+      else on.range({ ...range }, e.clientX, e.clientY);
+      return;
+    }
     if (h.look || h.pinch) return;
     if (h.l) {
       const l = h.l,
@@ -1759,6 +1818,11 @@ export function createBook(view, on) {
       drop();
       on.miss();
     }
+  }
+  function choose(next) {
+    range = next;
+    if (next) sweep = 1;
+    wake();
   }
   view.addEventListener("pointerup", release);
   view.addEventListener("pointercancel", release);
@@ -1914,7 +1978,7 @@ export function createBook(view, on) {
       THICK = 14;
       scale = 0;
       now = -1;
-      picked = null;
+      picked = range = null;
       shown = true;
       at = closed ? 0 : 1;
       stamp++;
@@ -1960,13 +2024,28 @@ export function createBook(view, on) {
       picked = next;
       wake();
     },
-    /** marks: the colour of each highlighted sentence. notes: sentences with a note. pages: the ribbon on each page. */
-    keepsakes({ marks: nextMarks, notes, pages: nextRibbons }) {
+    /** Is this sentence in the lower half of its page? */
+    low(position) {
+      const rows = where[position] && pages[where[position].leaf] ? rowsOf(where[position].leaf, position) : [];
+      return rows.length > 0 && rows.at(-1).y > H * 0.45;
+    },
+    /** Show words as selected: { from: { i, at }, to: { i, at } }, or null. */
+    choose,
+    /** Take the highlighter in hand, or put it down. */
+    marker(next) {
+      marker = next;
+      view.classList.toggle("marker", next);
+    },
+    /** marks: the colour of each highlighted sentence. spans: its letters, when it is only a part.
+     * notes: sentences with a note. pages: the ribbon on each page. */
+    keepsakes({ marks: nextMarks, spans: nextSpans, notes, pages: nextRibbons }) {
       ribbons = new Map(nextRibbons);
       const same = nextMarks.size === marks.size && notes.size === noted.size
-        && [...nextMarks].every(([i, name]) => marks.get(i) === name) && [...notes].every((i) => noted.has(i));
+        && [...nextMarks].every(([i, name]) => marks.get(i) === name && String(spans.get(i)) === String(nextSpans.get(i)))
+        && [...notes].every((i) => noted.has(i));
       if (!same) {
         marks = new Map(nextMarks);
+        spans = new Map(nextSpans);
         noted = new Set(notes);
         stamp++;
         if (shown) prepare();

@@ -1,0 +1,1513 @@
+{
+"answers": {
+"meaning|en-IN|Book|The Book Under the Lamp": {
+"meaning": "pages joined together, for reading",
+"simpler": ""
+},
+"meaning|hi-IN|Under|The Book Under the Lamp": {
+"meaning": "के नीचे",
+"simpler": "below",
+"translation": "के नीचे"
+},
+"meaning|hi-IN|the|The Book Under the Lamp": {
+"meaning": "किसी खास चीज़ की ओर इशारा करने वाला शब्द",
+"translation": ""
+},
+"simplify|hi-IN|The Book Under the Lamp|": {
+"answer": "The book below the lamp. This is the name of the story."
+},
+"summarise|en-IN|The Book Under the Lamp|": {
+"answer": "This is the name of the story."
+},
+"summarise|hi-IN|The Book Under the Lamp|": {
+"answer": "यह कहानी का नाम है।"
+},
+"meaning|en-IN|There|There was an old book in Grandfather’s trunk.": {
+"meaning": "used to say that something is in a place",
+"simpler": ""
+},
+"translate|hi-IN|The Book Under the Lamp|": {
+"answer": "दीये के नीचे की किताब"
+},
+"translate|mr-IN|The Book Under the Lamp|": {
+"answer": "दिव्याच्या खालील पुस्तक"
+},
+"meaning|hi-IN|There|There was an old book in Grandfather’s trunk.": {
+"meaning": "किसी जगह पर कुछ होना बताने वाला शब्द",
+"simpler": "",
+"translation": "वहाँ"
+},
+"meaning|en-IN|was|There was an old book in Grandfather’s trunk.": {
+"meaning": "was in that place",
+"simpler": ""
+},
+"meaning|hi-IN|was|There was an old book in Grandfather’s trunk.": {
+"meaning": "था",
+"simpler": "existed",
+"translation": "था"
+},
+"meaning|en-IN|an|There was an old book in Grandfather’s trunk.": {
+"meaning": "one",
+"simpler": "one"
+},
+"meaning|hi-IN|an|There was an old book in Grandfather’s trunk.": {
+"meaning": "एक",
+"simpler": "one",
+"translation": "एक"
+},
+"meaning|en-IN|old|There was an old book in Grandfather’s trunk.": {
+"meaning": "having existed for a long time",
+"simpler": "long-used"
+},
+"meaning|hi-IN|old|There was an old book in Grandfather’s trunk.": {
+"meaning": "पुराना",
+"simpler": "used for a long time",
+"translation": "पुराना"
+},
+"meaning|en-IN|in|There was an old book in Grandfather’s trunk.": {
+"meaning": "inside the trunk",
+"simpler": "inside"
+},
+"meaning|hi-IN|book|There was an old book in Grandfather’s trunk.": {
+"meaning": "पढ़ने के लिए जुड़े हुए पन्ने",
+"simpler": "",
+"translation": "किताब"
+},
+"meaning|hi-IN|in|There was an old book in Grandfather’s trunk.": {
+"meaning": "ट्रंक के अंदर",
+"simpler": "inside",
+"translation": "अंदर"
+},
+"meaning|en-IN|Grandfather’s|There was an old book in Grandfather’s trunk.": {
+"meaning": "belonging to Grandfather",
+"simpler": "Grandfather’s own"
+},
+"meaning|en-IN|book|There was an old book in Grandfather’s trunk.": {
+"meaning": "a set of pages with writing or pictures bound together",
+"simpler": "a printed story"
+},
+"meaning|hi-IN|Grandfather’s|There was an old book in Grandfather’s trunk.": {
+"meaning": "दादाजी का",
+"simpler": "granddad's",
+"translation": "दादाजी का"
+},
+"meaning|en-IN|trunk|There was an old book in Grandfather’s trunk.": {
+"meaning": "a large box or case for storing things",
+"simpler": "box"
+},
+"meaning|hi-IN|trunk|There was an old book in Grandfather’s trunk.": {
+"meaning": "बक्सा जिसमें सामान या कपड़े रखे जाते हैं",
+"simpler": "large box",
+"translation": "बक्सा"
+},
+"meaning|en-IN|Its|Its pages had yellowed and its binding had come loose.": {
+"meaning": "The book's own pages and cover",
+"simpler": "the book's"
+},
+"meaning|hi-IN|Its|Its pages had yellowed and its binding had come loose.": {
+"meaning": "इस किताब के",
+"simpler": "this book's",
+"translation": "इसकी"
+},
+"meaning|en-IN|pages|Its pages had yellowed and its binding had come loose.": {
+"meaning": "the sheets of paper that make up the book",
+"simpler": "sheets"
+},
+"meaning|hi-IN|pages|Its pages had yellowed and its binding had come loose.": {
+"meaning": "किताब के पन्ने",
+"simpler": "leaves of the book",
+"translation": "पन्ने"
+},
+"meaning|en-IN|had|Its pages had yellowed and its binding had come loose.": {
+"meaning": "used with ‘yellowed’ to say it happened earlier",
+"simpler": ""
+},
+"meaning|hi-IN|had|Its pages had yellowed and its binding had come loose.": {
+"meaning": "‘yellowed’ के साथ आकर बताता है कि यह पहले हो चुका था",
+"simpler": "",
+"translation": "था"
+},
+"meaning|en-IN|yellowed|Its pages had yellowed and its binding had come loose.": {
+"meaning": "turned yellow with age",
+"simpler": "turned yellow"
+},
+"meaning|hi-IN|yellowed|Its pages had yellowed and its binding had come loose.": {
+"meaning": "पुराने होने से पीले पड़ गए",
+"simpler": "turned yellow",
+"translation": "पीले पड़ गए"
+},
+"meaning|en-IN|and|Its pages had yellowed and its binding had come loose.": {
+"meaning": "it joins two things that both happened to the book"
+},
+"meaning|hi-IN|and|Its pages had yellowed and its binding had come loose.": {
+"meaning": "दो बातों को जोड़ने वाला शब्द",
+"simpler": "",
+"translation": "और"
+},
+"meaning|en-IN|its|Its pages had yellowed and its binding had come loose.": {
+"meaning": "belonging to the book",
+"simpler": "the book's"
+},
+"meaning|en-IN|binding|Its pages had yellowed and its binding had come loose.": {
+"meaning": "The cover or edge that holds the book's pages together.",
+"simpler": "cover"
+},
+"meaning|hi-IN|its|Its pages had yellowed and its binding had come loose.": {
+"meaning": "उस किताब की",
+"simpler": "the book's",
+"translation": "उसकी"
+},
+"meaning|hi-IN|binding|Its pages had yellowed and its binding had come loose.": {
+"meaning": "पन्नों को जोड़कर रखने वाली जिल्द",
+"simpler": "cover that holds the pages together",
+"translation": "जिल्द"
+},
+"meaning|en-IN|come|Its pages had yellowed and its binding had come loose.": {
+"meaning": "become detached or separated",
+"simpler": "got loose"
+},
+"meaning|hi-IN|come|Its pages had yellowed and its binding had come loose.": {
+"meaning": "‘come loose’ यानी ढीला हो जाना",
+"simpler": "",
+"translation": "हो जाना"
+},
+"meaning|en-IN|loose|Its pages had yellowed and its binding had come loose.": {
+"meaning": "not tight; the cover was not fixed",
+"simpler": "not fixed"
+},
+"meaning|hi-IN|loose|Its pages had yellowed and its binding had come loose.": {
+"meaning": "जो कसा हुआ न हो",
+"simpler": "not tight",
+"translation": "ढीला"
+},
+"meaning|en-IN|Meera|Meera opened it gently.": {
+"meaning": "the name of a person who opened the book"
+},
+"meaning|hi-IN|Meera|Meera opened it gently.": {
+"meaning": "मीरा नाम की एक लड़की",
+"simpler": "a girl named Meera",
+"translation": "मीरा"
+},
+"meaning|en-IN|it|Meera opened it gently.": {
+"meaning": "the book",
+"simpler": "the book"
+},
+"meaning|en-IN|opened|Meera opened it gently.": {
+"meaning": "She moved the cover or pages of the book so she could see inside.",
+"simpler": "She moved it so she could look inside"
+},
+"meaning|hi-IN|opened|Meera opened it gently.": {
+"meaning": "खोला",
+"simpler": "",
+"translation": "खोला"
+},
+"meaning|hi-IN|it|Meera opened it gently.": {
+"meaning": "उस किताब को",
+"simpler": "the book",
+"translation": "किताब"
+},
+"meaning|en-IN|gently|Meera opened it gently.": {
+"meaning": "in a soft and careful way",
+"simpler": "softly"
+},
+"meaning|hi-IN|Inside|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "अंदर",
+"simpler": "in the inside part",
+"translation": "अंदर"
+},
+"meaning|en-IN|Inside|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "within the covers or pages of the book",
+"simpler": "within"
+},
+"meaning|en-IN|someone|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "an unknown person",
+"simpler": "a person"
+},
+"meaning|hi-IN|someone|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "अज्ञात व्यक्ति",
+"simpler": "a person",
+"translation": "कोई व्यक्ति"
+},
+"meaning|hi-IN|gently|Meera opened it gently.": {
+"meaning": "बहुत आराम से",
+"simpler": "softly",
+"translation": "नरमी से"
+},
+"meaning|hi-IN|had|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "‘written’ के साथ आकर बताता है कि यह पहले हो चुका था",
+"simpler": "",
+"translation": "था"
+},
+"meaning|en-IN|written|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "put into words on the page",
+"simpler": "put on paper"
+},
+"meaning|hi-IN|written|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "शब्दों में लिखा हुआ",
+"simpler": "put on paper",
+"translation": "लिखा"
+},
+"meaning|en-IN|in|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "using a pencil",
+"simpler": "with"
+},
+"meaning|en-IN|had|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "used with ‘written’ to say it happened earlier",
+"simpler": ""
+},
+"meaning|hi-IN|in|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "पेंसिल से",
+"simpler": "with",
+"translation": "से"
+},
+"meaning|en-IN|pencil|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "a thin stick used for writing or drawing",
+"simpler": ""
+},
+"meaning|en-IN|Read|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "Look at and say the words out loud",
+"simpler": "say out loud"
+},
+"meaning|hi-IN|pencil|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "लिखने की चीज़, जिसका लिखा मिटाया जा सकता है",
+"simpler": "",
+"translation": "पेंसिल"
+},
+"meaning|hi-IN|Read|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "पढ़ो",
+"simpler": "",
+"translation": "पढ़ो"
+},
+"meaning|hi-IN|this|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "जो किताब सामने है, उसे",
+"simpler": "",
+"translation": "इस"
+},
+"meaning|en-IN|this|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "the book just mentioned",
+"simpler": "the book"
+},
+"meaning|en-IN|book|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "a set of printed pages bound together",
+"simpler": "a story with pages"
+},
+"meaning|hi-IN|book|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "किताब",
+"simpler": "story book",
+"translation": "पुस्तक"
+},
+"meaning|en-IN|aloud|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "so others can hear you",
+"simpler": "out loud"
+},
+"meaning|hi-IN|aloud|Inside, someone had written in pencil, ‘Read this book aloud.’": {
+"meaning": "बोलकर, ताकि सुनाई दे",
+"simpler": "out loud",
+"translation": "ज़ोर से"
+},
+"explain|en-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "Grandfather had an old book. It was kept in his trunk, a large box for storing things."
+},
+"explain|hi-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "दादाजी के संदूक में एक पुरानी किताब रखी थी।"
+},
+"simplify|en-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "Grandfather had a trunk. There was an old book in it."
+},
+"simplify|hi-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "Grandfather had a trunk. There was an old book in it."
+},
+"summarise|en-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "There was an old book in Grandfather's trunk."
+},
+"summarise|hi-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "दादाजी के ट्रंक में एक पुरानी किताब थी।"
+},
+"explain|en-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "The book was very old. Its pages turned yellow and its cover was not tight anymore."
+},
+"translate|mr-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "आजोबांच्या पेटीत एक जुने पुस्तक होते."
+},
+"translate|hi-IN|There was an old book in Grandfather’s trunk.|": {
+"answer": "दादाजी के संदूक में एक पुरानी किताब थी।"
+},
+"explain|hi-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "किताब बहुत पुरानी थी। उसके पन्ने पीले पड़ गए थे और उसकी जिल्द ढीली हो गई थी।"
+},
+"simplify|en-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "The book's pages turned yellow. Its cover was no longer tight."
+},
+"summarise|en-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "The pages turned yellow and the cover came loose."
+},
+"simplify|hi-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "The book is old. Its cover is not held together well anymore."
+},
+"summarise|hi-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "इसके पन्ने पीले पड़ गए थे और इसकी जिल्द ढीली हो गई थी।"
+},
+"explain|en-IN|Meera opened it gently.|": {
+"answer": "Meera opened the old book slowly and with care, so that it would not tear."
+},
+"translate|hi-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "इसके पन्ने पीले पड़ गए थे और जिल्द ढीली हो गई थी।"
+},
+"translate|mr-IN|Its pages had yellowed and its binding had come loose.|": {
+"answer": "त्याची पाने पिवळी पडली होती आणि त्याचे बंधन सैल झाले होते."
+},
+"explain|hi-IN|Meera opened it gently.|": {
+"answer": "मीरा ने पुरानी किताब को बहुत आराम से खोला, ताकि वह फटे नहीं।"
+},
+"summarise|en-IN|Meera opened it gently.|": {
+"answer": "Meera opened it gently."
+},
+"simplify|en-IN|Meera opened it gently.|": {
+"answer": "Meera opened the book with care."
+},
+"summarise|hi-IN|Meera opened it gently.|": {
+"answer": "मीरा ने इसे धीरे से खोला।"
+},
+"translate|hi-IN|Meera opened it gently.|": {
+"answer": "मीरा ने इसे धीरे से खोला।"
+},
+"translate|mr-IN|Meera opened it gently.|": {
+"answer": "मीराने ते हळूच उघडले."
+},
+"simplify|hi-IN|Meera opened it gently.|": {
+"answer": "Meera opened the book with care."
+},
+"explain|en-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "Someone wrote in pencil inside the book. They said to read the book out loud."
+},
+"explain|hi-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "किताब के अंदर किसी ने पेंसिल से लिखा था कि इस किताब को ज़ोर से पढ़ो।"
+},
+"simplify|en-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "Someone wrote in pencil inside. They said to read this book out loud."
+},
+"simplify|hi-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "Inside the book, someone wrote in pencil. They said to read the book out loud."
+},
+"translate|hi-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "अंदर, किसी ने पेंसिल से लिखा था, 'इस किताब को जोर से पढ़ें।'"
+},
+"summarise|en-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "Inside, someone wrote in pencil that you should read this book aloud."
+},
+"translate|mr-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "आत, कोणीतरी पेन्सिलने लिहिले होते, 'हे पुस्तक मोठ्याने वाचा.'"
+},
+"explain|en-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "Meera opened an old, worn book from Grandfather’s trunk. A note in pencil asked the reader to read it aloud."
+},
+"explain|hi-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "दादाजी के ट्रंक में एक पुरानी किताब थी, जिसके पन्ने पीले पड़ गए थे और कवर ढीला हो गया था। मीरा ने उसे धीरे से खोला, तो अंदर किसी ने पेंसिल से लिखा था, 'इस किताब को ज़ोर से पढ़ो।'"
+},
+"simplify|en-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "There was an old book in Grandfather’s trunk. Its pages were yellow and its cover was loose."
+},
+"simplify|hi-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "There was an old book in Grandfather’s trunk. Its pages were yellow and its binding was loose."
+},
+"summarise|en-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "There was an old book in Grandfather’s trunk, with yellow pages and a loose cover. Meera opened it gently and found a note in pencil: read this book aloud."
+},
+"summarise|hi-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "दादाजी के संदूक में एक पुरानी किताब थी, जिसके पन्ने पीले और जिल्द ढीली थी। मीरा ने उसे धीरे से खोला। अंदर पेंसिल से लिखा था कि इस किताब को ज़ोर से पढ़ो।"
+},
+"translate|hi-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "दादाजी के संदूक में एक पुरानी किताब थी। उसके पन्ने पीले पड़ गए थे और जिल्द ढीली हो गई थी। मीरा ने उसे धीरे से खोला। अंदर, किसी ने पेंसिल से लिखा था, 'यह किताब जोर से पढ़ो।'"
+},
+"translate|mr-IN|There was an old book in Grandfather’s trunk. Its pages had yellowed and its binding had come loose. Meera opened it gently. Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "आजोबांच्या पेटीत एक जुने पुस्तक होते. त्याची पाने पिवळी पडली होती आणि त्याचे कव्हर सैल झाले होते. मीराने ते हळूवारपणे उघडले. आत, कोणीतरी पेन्सिलने लिहिले होते, 'हे पुस्तक मोठ्याने वाचा.'"
+},
+"meaning|en-IN|She|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "Meera",
+"simpler": "Meera"
+},
+"meaning|hi-IN|She|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "मीरा",
+"simpler": "Meera",
+"translation": "उसने"
+},
+"meaning|en-IN|read|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "looked at and understood the words on the page",
+"simpler": "looked at"
+},
+"meaning|en-IN|the|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "It points to the lamp that is in the room."
+},
+"meaning|hi-IN|the|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "किसी खास चीज़ की ओर इशारा करने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"meaning|en-IN|first|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "the sentence at the start of the group",
+"simpler": "beginning"
+},
+"meaning|hi-IN|first|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "सबसे पहला",
+"simpler": "",
+"translation": "पहला"
+},
+"meaning|en-IN|sentence|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "A group of words that makes one complete thought.",
+"simpler": "line of words"
+},
+"meaning|hi-IN|sentence|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "पाठ की पहली पंक्ति।",
+"simpler": "the first line of words she read",
+"translation": "वाक्य"
+},
+"meaning|en-IN|and|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "It joins two things that happen one after the other.",
+"simpler": "then"
+},
+"meaning|hi-IN|read|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "पढ़ा",
+"simpler": "",
+"translation": "पढ़ा"
+},
+"meaning|hi-IN|and|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "दो बातों को जोड़ने वाला शब्द",
+"simpler": "",
+"translation": "और"
+},
+"meaning|en-IN|lamp|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "a light that gives light in a room",
+"simpler": "light"
+},
+"meaning|en-IN|in|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "inside the room",
+"simpler": "inside"
+},
+"meaning|hi-IN|lamp|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "कमरे में रोशनी देने वाली चीज",
+"simpler": "light",
+"translation": "दीया"
+},
+"meaning|hi-IN|in|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "कमरे के अंदर",
+"simpler": "inside",
+"translation": "अंदर"
+},
+"meaning|hi-IN|room|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "घर का एक कमरा",
+"simpler": "space inside a house",
+"translation": "कमरा"
+},
+"summarise|hi-IN|Inside, someone had written in pencil, ‘Read this book aloud.’|": {
+"answer": "अंदर, किसी ने पेंसिल से लिखा था, ‘इस किताब को ज़ोर से पढ़ें।’"
+},
+"meaning|hi-IN|grew|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "हो गया",
+"simpler": "became",
+"translation": "हो गया"
+},
+"meaning|en-IN|grew|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "became",
+"simpler": "got"
+},
+"meaning|en-IN|room|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "a space inside a house or building",
+"simpler": "space"
+},
+"meaning|en-IN|little|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "a small amount more",
+"simpler": "a bit"
+},
+"meaning|hi-IN|little|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "थोड़ा सा अधिक चमकीला",
+"simpler": "a bit",
+"translation": "थोड़ा"
+},
+"meaning|en-IN|brighter|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "gave more light",
+"simpler": "gave more light"
+},
+"meaning|hi-IN|brighter|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "अधिक चमकदार",
+"simpler": "more light",
+"translation": "अधिक चमकदार"
+},
+"meaning|en-IN|a|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "part of ‘a little’, which means a small amount",
+"simpler": ""
+},
+"meaning|hi-IN|At|At the second, the window opened by itself.": {
+"meaning": "जब वह दूसरे वाक्य पर पहुँची",
+"simpler": "when",
+"translation": "पर"
+},
+"meaning|en-IN|At|At the second, the window opened by itself.": {
+"meaning": "when she reached the second sentence",
+"simpler": "when"
+},
+"meaning|en-IN|the|At the second, the window opened by itself.": {
+"meaning": "points to one certain sentence, the second one",
+"simpler": ""
+},
+"meaning|hi-IN|the|At the second, the window opened by itself.": {
+"meaning": "उस दूसरे वाक्य की ओर इशारा करने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"meaning|en-IN|second|At the second, the window opened by itself.": {
+"meaning": "the second sentence that Meera read",
+"simpler": "number two"
+},
+"meaning|hi-IN|second|At the second, the window opened by itself.": {
+"meaning": "दूसरा वाक्य, जो मीरा ने पढ़ा",
+"simpler": "number two",
+"translation": "दूसरा"
+},
+"meaning|en-IN|window|At the second, the window opened by itself.": {
+"meaning": "A glass opening in a wall or door that lets in light and air",
+"simpler": "opening in the wall with glass"
+},
+"meaning|hi-IN|window|At the second, the window opened by itself.": {
+"meaning": "दीवार में बनी खिड़की",
+"simpler": "glass opening in a wall",
+"translation": "खिड़की"
+},
+"meaning|en-IN|opened|At the second, the window opened by itself.": {
+"meaning": "The window moved so it was not closed",
+"simpler": "swung wide"
+},
+"meaning|hi-IN|opened|At the second, the window opened by itself.": {
+"meaning": "खुल गई",
+"simpler": "",
+"translation": "खुल गई"
+},
+"meaning|en-IN|by|At the second, the window opened by itself.": {
+"meaning": "without anyone touching it",
+"simpler": "on its own"
+},
+"meaning|hi-IN|by|At the second, the window opened by itself.": {
+"meaning": "अपने आप",
+"simpler": "on its own",
+"translation": "अपने आप"
+},
+"meaning|en-IN|itself|At the second, the window opened by itself.": {
+"meaning": "the window opened without anyone touching it",
+"simpler": "on its own"
+},
+"meaning|hi-IN|itself|At the second, the window opened by itself.": {
+"meaning": "अपने आप, बिना किसी के छुए",
+"simpler": "on its own",
+"translation": "अपने आप"
+},
+"meaning|hi-IN|Meera|Meera faltered.": {
+"meaning": "एक लड़की का नाम",
+"simpler": "",
+"translation": "मीरा"
+},
+"meaning|hi-IN|a|She read the first sentence, and the lamp in the room grew a little brighter.": {
+"meaning": "‘a little’ का हिस्सा, यानी थोड़ा",
+"simpler": "",
+"translation": ""
+},
+"meaning|hi-IN|faltered|Meera faltered.": {
+"meaning": "घबराकर एक पल के लिए रुकी",
+"simpler": "stopped for a moment",
+"translation": "हिचकिचाई"
+},
+"meaning|en-IN|Then|Then she turned the page.": {
+"meaning": "after that",
+"simpler": "next"
+},
+"meaning|en-IN|she|Then she turned the page.": {
+"meaning": "Meera",
+"simpler": "Meera"
+},
+"meaning|hi-IN|she|Then she turned the page.": {
+"meaning": "मीरा",
+"simpler": "Meera",
+"translation": "उसने"
+},
+"meaning|en-IN|turned|Then she turned the page.": {
+"meaning": "moved her hand to flip to the next page",
+"simpler": "flipped"
+},
+"meaning|hi-IN|turned|Then she turned the page.": {
+"meaning": "पलटा",
+"simpler": "flipped",
+"translation": "पलटा"
+},
+"meaning|en-IN|the|Then she turned the page.": {
+"meaning": "the book page she turned",
+"simpler": "that"
+},
+"meaning|hi-IN|the|Then she turned the page.": {
+"meaning": "किसी खास चीज़ की ओर इशारा करने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"meaning|en-IN|faltered|Meera faltered.": {
+"meaning": "stopped for a moment because she felt unsure",
+"simpler": "stopped for a moment"
+},
+"meaning|hi-IN|Then|Then she turned the page.": {
+"meaning": "इसके बाद, अगली घटना में",
+"simpler": "after that",
+"translation": "फिर"
+},
+"meaning|en-IN|page|Then she turned the page.": {
+"meaning": "one side of a sheet in a book",
+"simpler": "sheet"
+},
+"meaning|hi-IN|page|Then she turned the page.": {
+"meaning": "किताब का एक पन्ना",
+"simpler": "a sheet of paper in a book",
+"translation": "पन्ना"
+},
+"explain|en-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "The woman read one line. Then the light in the room got a bit brighter."
+},
+"explain|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "उसने पहला वाक्य पढ़ा, और कमरे का लैंप थोड़ा और तेज़ चमकने लगा। इसका मतलब यह है कि उसकी पढ़ने की क्रिया से कमरे की रोशनी थोड़ी बढ़ गई।"
+},
+"summarise|en-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "She read the first sentence, and the lamp in the room grew a little brighter."
+},
+"simplify|en-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "She read the first sentence. The lamp in the room got a little brighter."
+},
+"translate|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "उसने पहला वाक्य पढ़ा, और कमरे का दीया थोड़ा और तेज़ हो गया।"
+},
+"summarise|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "उसने पहला वाक्य पढ़ा, और कमरे में रखा लैंप थोड़ा और चमकीला हो गया।"
+},
+"translate|mr-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "तिने पहिले वाक्य वाचले, आणि खोलीतील दिवा थोडा जास्त तेजस्वी झाला."
+},
+"explain|en-IN|At the second, the window opened by itself.|": {
+"answer": "When Meera read the second sentence, the window opened. Nobody had touched it."
+},
+"simplify|en-IN|At the second, the window opened by itself.|": {
+"answer": "She read the second sentence. The window opened by itself."
+},
+"simplify|hi-IN|At the second, the window opened by itself.|": {
+"answer": "She read the second sentence. The window opened by itself."
+},
+"summarise|en-IN|At the second, the window opened by itself.|": {
+"answer": "At the second sentence, the window opened by itself."
+},
+"summarise|hi-IN|At the second, the window opened by itself.|": {
+"answer": "दूसरे वाक्य पर खिड़की अपने आप खुल गई।"
+},
+"translate|hi-IN|At the second, the window opened by itself.|": {
+"answer": "दूसरे वाक्य पर खिड़की अपने आप खुल गई।"
+},
+"translate|mr-IN|At the second, the window opened by itself.|": {
+"answer": "दुसऱ्या वाक्यावर खिडकी आपोआप उघडली."
+},
+"explain|en-IN|Meera faltered.|": {
+"answer": "Meera stopped for a short time. She did not know what to do next."
+},
+"simplify|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter.|": {
+"answer": "She read the first sentence. The lamp in the room grew a little brighter."
+},
+"explain|hi-IN|At the second, the window opened by itself.|": {
+"answer": "दूसरा वाक्य पढ़ते ही खिड़की अपने आप खुल गई। किसी ने उसे छुआ नहीं था।"
+},
+"explain|hi-IN|Meera faltered.|": {
+"answer": "मीरा थोड़ा घबराई और एक पल के लिए रुक गई।"
+},
+"simplify|hi-IN|Meera faltered.|": {
+"answer": "Meera stopped for a moment. She did not know what to do next or was scared to move forward."
+},
+"summarise|en-IN|Meera faltered.|": {
+"answer": "Meera faltered."
+},
+"translate|hi-IN|Meera faltered.|": {
+"answer": "मीरा हिचकिचाई।"
+},
+"translate|mr-IN|Meera faltered.|": {
+"answer": "मीरा अडखळली."
+},
+"summarise|hi-IN|Meera faltered.|": {
+"answer": "मीरा हिचकिचाई।"
+},
+"explain|hi-IN|Then she turned the page.|": {
+"answer": "मीरा ने पन्ना पलटा। इससे पहले कमरे की रोशनी थोड़ी बढ़ गई थी और खिड़की अपने आप खुल गई थी, जिससे वह घबरा गई।"
+},
+"explain|en-IN|Then she turned the page.|": {
+"answer": "She turned to the next page. This happened after the lamp got brighter and the window opened on its own."
+},
+"simplify|en-IN|Meera faltered.|": {
+"answer": "Meera stopped and felt unsure. She could not go on right then."
+},
+"simplify|en-IN|Then she turned the page.|": {
+"answer": "She turned to the next page."
+},
+"simplify|hi-IN|Then she turned the page.|": {
+"answer": "She turned to the next page."
+},
+"translate|hi-IN|Then she turned the page.|": {
+"answer": "फिर उसने पन्ना पलटा।"
+},
+"summarise|en-IN|Then she turned the page.|": {
+"answer": "Then she turned the page."
+},
+"summarise|hi-IN|Then she turned the page.|": {
+"answer": "फिर उसने पेज पलटा।"
+},
+"translate|mr-IN|Then she turned the page.|": {
+"answer": "मग तिने पान उलटले."
+},
+"explain|en-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "Each time Meera read a sentence, something strange happened. The lamp got brighter, then the window opened by itself. She stopped for a moment, but went on reading."
+},
+"explain|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "मीरा ने पहला वाक्य पढ़ा तो दीया थोड़ा तेज़ हो गया। दूसरा वाक्य पढ़ते ही खिड़की अपने आप खुल गई। वह एक पल रुकी, फिर उसने पन्ना पलटा।"
+},
+"simplify|en-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "She read the first sentence, and the lamp got a little brighter. She read the second, and the window opened by itself. Meera stopped for a moment. Then she turned the page."
+},
+"summarise|en-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "As Meera read, the lamp grew brighter and the window opened by itself. She faltered, then turned the page."
+},
+"summarise|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "मीरा ने पहला वाक्य पढ़ा और कमरे का लैंप थोड़ा और चमकीला हो गया। दूसरा वाक्य पढ़ते ही खिड़की अपने आप खुल गई और मीरा घबरा गई, फिर उसने पन्ना पलट दिया।"
+},
+"simplify|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "She read the first sentence, and the lamp got a little brighter. She read the second, and the window opened by itself. Meera stopped for a moment. Then she turned the page."
+},
+"translate|hi-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "उसने पहला वाक्य पढ़ा, और कमरे का दीया थोड़ा और तेज़ हो गया। दूसरे वाक्य पर खिड़की अपने आप खुल गई। मीरा हिचकिचाई। फिर उसने पन्ना पलटा।"
+},
+"translate|mr-IN|She read the first sentence, and the lamp in the room grew a little brighter. At the second, the window opened by itself. Meera faltered. Then she turned the page.|": {
+"answer": "तिने पहिले वाक्य वाचले, आणि खोलीतील दिवा थोडा जास्त तेजस्वी झाला. दुसर्‍या वाक्यावर, खिडकी आपोआप उघडली. मीरा अडखळली. मग तिने पान उलटले."
+},
+"meaning|en-IN|next|The next page held only one line.": {
+"meaning": "the page after this one",
+"simpler": "the page after this one"
+},
+"meaning|hi-IN|next|The next page held only one line.": {
+"meaning": "अगला",
+"simpler": "after this one",
+"translation": "अगला"
+},
+"meaning|en-IN|page|The next page held only one line.": {
+"meaning": "one side of a sheet in a book",
+"simpler": "sheet"
+},
+"meaning|hi-IN|The|The next page held only one line.": {
+"meaning": "किसी खास चीज़ की ओर इशारा करने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"meaning|hi-IN|page|The next page held only one line.": {
+"meaning": "किताब का पन्ना",
+"simpler": "sheet of paper in a book",
+"translation": "पृष्ठ"
+},
+"meaning|en-IN|The|The next page held only one line.": {
+"meaning": "It points to the next page."
+},
+"meaning|en-IN|held|The next page held only one line.": {
+"meaning": "had or contained",
+"simpler": "had"
+},
+"meaning|hi-IN|held|The next page held only one line.": {
+"meaning": "उस पर था",
+"simpler": "had",
+"translation": "था"
+},
+"meaning|en-IN|only|The next page held only one line.": {
+"meaning": "just one and no more",
+"simpler": "just"
+},
+"meaning|en-IN|one|The next page held only one line.": {
+"meaning": "a single line on the page",
+"simpler": "a single"
+},
+"meaning|hi-IN|only|The next page held only one line.": {
+"meaning": "केवल, सिर्फ एक",
+"simpler": "just",
+"translation": "सिर्फ"
+},
+"meaning|hi-IN|one|The next page held only one line.": {
+"meaning": "केवल एक",
+"simpler": "just a single",
+"translation": "एक"
+},
+"meaning|en-IN|line|The next page held only one line.": {
+"meaning": "a single row of writing on the page",
+"simpler": "row"
+},
+"meaning|hi-IN|line|The next page held only one line.": {
+"meaning": "शब्दों की एक पंक्ति",
+"simpler": "a row of words",
+"translation": "पंक्ति"
+},
+"meaning|en-IN|Don’t|‘Don’t be afraid, I am right here.’": {
+"meaning": "Do not be afraid",
+"simpler": "do not"
+},
+"meaning|hi-IN|be|‘Don’t be afraid, I am right here.’": {
+"meaning": "होना; ‘Don’t be afraid’ यानी डरो मत",
+"simpler": "",
+"translation": "हो"
+},
+"meaning|en-IN|be|‘Don’t be afraid, I am right here.’": {
+"meaning": "do not feel afraid",
+"simpler": "do not feel afraid"
+},
+"meaning|hi-IN|Don’t|‘Don’t be afraid, I am right here.’": {
+"meaning": "मना करने का शब्द",
+"simpler": "do not",
+"translation": "मत"
+},
+"meaning|en-IN|afraid|‘Don’t be afraid, I am right here.’": {
+"meaning": "feeling scared or worried",
+"simpler": "scared"
+},
+"meaning|hi-IN|I|‘Don’t be afraid, I am right here.’": {
+"meaning": "जो बोल रहा है, वह खुद",
+"simpler": "",
+"translation": "मैं"
+},
+"meaning|en-IN|I|‘Don’t be afraid, I am right here.’": {
+"meaning": "the person speaking to the other person",
+"simpler": "me"
+},
+"meaning|hi-IN|afraid|‘Don’t be afraid, I am right here.’": {
+"meaning": "जिसे डर लग रहा हो",
+"simpler": "scared",
+"translation": "डरा हुआ"
+},
+"meaning|hi-IN|am|‘Don’t be afraid, I am right here.’": {
+"meaning": "हूँ",
+"simpler": "",
+"translation": "हूँ"
+},
+"meaning|en-IN|right|‘Don’t be afraid, I am right here.’": {
+"meaning": "exactly; ‘right here’ means very near you",
+"simpler": "exactly"
+},
+"meaning|hi-IN|right|‘Don’t be afraid, I am right here.’": {
+"meaning": "बिल्कुल; ‘right here’ यानी यहीं पास में",
+"simpler": "exactly",
+"translation": "बिल्कुल"
+},
+"meaning|en-IN|here|‘Don’t be afraid, I am right here.’": {
+"meaning": "at this place, near the person speaking",
+"simpler": "near me"
+},
+"meaning|hi-IN|here|‘Don’t be afraid, I am right here.’": {
+"meaning": "यहीं, पास में",
+"simpler": "in this place",
+"translation": "यहाँ"
+},
+"meaning|en-IN|am|‘Don’t be afraid, I am right here.’": {
+"meaning": "I exist or am present right now",
+"simpler": "I am here"
+},
+"meaning|en-IN|Meera|Meera knew that handwriting.": {
+"meaning": "the name of a girl"
+},
+"meaning|en-IN|knew|Meera knew that handwriting.": {
+"meaning": "had seen it before and could tell whose it was",
+"simpler": "recognised"
+},
+"meaning|hi-IN|that|Meera knew that handwriting.": {
+"meaning": "वह, जो उसने अभी देखी",
+"simpler": "",
+"translation": "वह"
+},
+"meaning|en-IN|handwriting|Meera knew that handwriting.": {
+"meaning": "the way a person writes letters by hand",
+"simpler": "the way someone writes by hand"
+},
+"meaning|hi-IN|handwriting|Meera knew that handwriting.": {
+"meaning": "किसी के हाथ की लिखावट",
+"simpler": "the way someone writes with a pen",
+"translation": "लिखावट"
+},
+"meaning|en-IN|It|It was Grandfather’s.": {
+"meaning": "the handwriting belonged to the grandfather",
+"simpler": "that writing"
+},
+"meaning|hi-IN|It|It was Grandfather’s.": {
+"meaning": "वह लिखावट",
+"simpler": "the writing",
+"translation": "वह"
+},
+"meaning|en-IN|was|It was Grandfather’s.": {
+"meaning": "belonged to Grandfather",
+"simpler": "belonged to"
+},
+"meaning|hi-IN|knew|Meera knew that handwriting.": {
+"meaning": "पहचानती थी",
+"simpler": "recognized",
+"translation": "पहचानती थी"
+},
+"meaning|en-IN|Grandfather’s|It was Grandfather’s.": {
+"meaning": "belonging to the grandfather",
+"simpler": "his"
+},
+"meaning|en-IN|that|Meera knew that handwriting.": {
+"meaning": "points to the writing she had just seen",
+"simpler": ""
+},
+"meaning|hi-IN|was|It was Grandfather’s.": {
+"meaning": "थी",
+"simpler": "",
+"translation": "थी"
+},
+"explain|hi-IN|The next page held only one line.|": {
+"answer": "अगले पन्ने पर सिर्फ़ एक पंक्ति लिखी थी।"
+},
+"simplify|en-IN|The next page held only one line.|": {
+"answer": "The next page had only one line on it. It was just one line and nothing else was there."
+},
+"simplify|hi-IN|The next page held only one line.|": {
+"answer": "The next page had only one line on it. It did not have anything else written there."
+},
+"summarise|en-IN|The next page held only one line.|": {
+"answer": "The next page held only one line."
+},
+"summarise|hi-IN|The next page held only one line.|": {
+"answer": "अगले पन्ने पर केवल एक ही लाइन थी।"
+},
+"explain|en-IN|The next page held only one line.|": {
+"answer": "The next page had just one line on it. This means there was only one sentence or one row of words there."
+},
+"meaning|hi-IN|Grandfather’s|It was Grandfather’s.": {
+"meaning": "दादाजी की",
+"simpler": "belonged to Grandfather",
+"translation": "दादाजी की"
+},
+"translate|hi-IN|The next page held only one line.|": {
+"answer": "अगले पृष्ठ पर केवल एक पंक्ति थी।"
+},
+"explain|en-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "Someone is telling another person not to be scared. The speaker says they are close by."
+},
+"translate|mr-IN|The next page held only one line.|": {
+"answer": "पुढील पानावर फक्त एक ओळ होती."
+},
+"simplify|hi-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "Someone is telling another person not to be scared. They say they are right here with them now."
+},
+"explain|hi-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "लिखने वाला कह रहा है कि डरो मत, मैं तुम्हारे पास ही हूँ।"
+},
+"summarise|en-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "A person says they are right here and tells someone not to be afraid."
+},
+"translate|hi-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "'डरो मत, मैं यहीं हूँ।'"
+},
+"summarise|hi-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "डरो मत, मैं यहीं हूँ।"
+},
+"explain|en-IN|Meera knew that handwriting.|": {
+"answer": "Meera had seen this writing before. She could tell who had written it."
+},
+"translate|mr-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "'घाबरू नकोस, मी इथेच आहे.'"
+},
+"simplify|en-IN|Meera knew that handwriting.|": {
+"answer": "Meera had seen that writing before. She knew whose it was."
+},
+"explain|hi-IN|Meera knew that handwriting.|": {
+"answer": "मीरा ने यह लिखावट पहले भी देखी थी। वह जानती थी कि यह किसकी है।"
+},
+"summarise|en-IN|Meera knew that handwriting.|": {
+"answer": "Meera knew that handwriting."
+},
+"summarise|hi-IN|Meera knew that handwriting.|": {
+"answer": "मीरा उस लिखावट को पहचानती थी।"
+},
+"simplify|en-IN|‘Don’t be afraid, I am right here.’|": {
+"answer": "Someone says they are here with you. They want you to not be scared."
+},
+"translate|hi-IN|Meera knew that handwriting.|": {
+"answer": "मीरा उस लिखावट को पहचानती थी।"
+},
+"translate|mr-IN|Meera knew that handwriting.|": {
+"answer": "मीराला ते हस्ताक्षर ओळखीचे होते."
+},
+"explain|hi-IN|It was Grandfather’s.|": {
+"answer": "वह लिखावट दादाजी की थी।"
+},
+"simplify|en-IN|It was Grandfather’s.|": {
+"answer": "Grandfather had written it."
+},
+"summarise|en-IN|It was Grandfather’s.|": {
+"answer": "The handwriting was Grandfather’s."
+},
+"simplify|hi-IN|Meera knew that handwriting.|": {
+"answer": "Meera had seen that writing before. She knew whose it was."
+},
+"translate|hi-IN|It was Grandfather’s.|": {
+"answer": "वह दादाजी की थी।"
+},
+"summarise|hi-IN|It was Grandfather’s.|": {
+"answer": "वह लिखावट दादाजी की थी।"
+},
+"explain|en-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "The page had one line, telling the reader not to be afraid. Meera knew the writing. It was her grandfather’s."
+},
+"translate|mr-IN|It was Grandfather’s.|": {
+"answer": "ते आजोबांचे होते."
+},
+"explain|hi-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "अगले पन्ने पर लिखा था कि डरो मत, मैं यहीं हूँ। मीरा ने लिखावट पहचान ली। वह उसके दादाजी की थी।"
+},
+"simplify|hi-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "The next page had one line. It said, ‘Do not be afraid, I am right here.’ Meera knew the writing. It was Grandfather’s."
+},
+"summarise|en-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "The next page had one line: ‘Don’t be afraid, I am right here.’ Meera knew the handwriting. It was Grandfather’s."
+},
+"summarise|hi-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "अगले पन्ने पर एक ही पंक्ति थी: डरो मत, मैं यहीं हूँ। मीरा ने लिखावट पहचान ली। वह दादाजी की थी।"
+},
+"translate|hi-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "अगले पन्ने पर केवल एक पंक्ति थी। ‘डरो मत, मैं यहीं हूँ।’ मीरा उस लिखावट को पहचानती थी। वह दादाजी की थी।"
+},
+"simplify|hi-IN|It was Grandfather’s.|": {
+"answer": "Grandfather had written it."
+},
+"meaning|en-IN|Outside|Outside, it began to rain.": {
+"meaning": "beyond the walls or open air of a place",
+"simpler": "beyond the walls"
+},
+"translate|mr-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "पुढच्या पानावर फक्त एक ओळ होती. 'भिऊ नको, मी इथेच आहे.' मीराला ते अक्षर माहीत होते. ते आजोबांचे होते."
+},
+"meaning|hi-IN|Outside|Outside, it began to rain.": {
+"meaning": "बाहर, बाहर के स्थान पर",
+"simpler": "out in the open",
+"translation": "बाहर"
+},
+"meaning|en-IN|it|Outside, it began to rain.": {
+"meaning": "used when we talk about the weather",
+"simpler": ""
+},
+"meaning|hi-IN|it|Outside, it began to rain.": {
+"meaning": "मौसम की बात करते समय आने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"simplify|en-IN|The next page held only one line. ‘Don’t be afraid, I am right here.’ Meera knew that handwriting. It was Grandfather’s.|": {
+"answer": "The next page had one line. It said, ‘Do not be afraid, I am right here.’ Meera knew the writing. It was Grandfather’s."
+},
+"meaning|hi-IN|began|Outside, it began to rain.": {
+"meaning": "शुरू हुआ",
+"simpler": "started",
+"translation": "शुरू"
+},
+"meaning|en-IN|to|Outside, it began to rain.": {
+"meaning": "joins ‘began’ to ‘rain’",
+"simpler": ""
+},
+"meaning|hi-IN|to|Outside, it began to rain.": {
+"meaning": "‘began’ को ‘rain’ से जोड़ने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"meaning|hi-IN|rain|Outside, it began to rain.": {
+"meaning": "बारिश होना",
+"simpler": "",
+"translation": "बारिश होना"
+},
+"meaning|en-IN|She|She held the book to her chest, then started again from the very first page.": {
+"meaning": "Meera",
+"simpler": "Meera"
+},
+"meaning|en-IN|began|Outside, it began to rain.": {
+"meaning": "started to happen",
+"simpler": "started"
+},
+"meaning|hi-IN|She|She held the book to her chest, then started again from the very first page.": {
+"meaning": "मीरा",
+"simpler": "Meera",
+"translation": "उसने"
+},
+"meaning|en-IN|held|She held the book to her chest, then started again from the very first page.": {
+"meaning": "kept it in her arms",
+"simpler": "kept"
+},
+"meaning|hi-IN|held|She held the book to her chest, then started again from the very first page.": {
+"meaning": "पकड़कर रखा",
+"simpler": "kept",
+"translation": "पकड़ा"
+},
+"meaning|en-IN|the|She held the book to her chest, then started again from the very first page.": {
+"meaning": "It points to the book she was holding."
+},
+"meaning|hi-IN|the|She held the book to her chest, then started again from the very first page.": {
+"meaning": "किसी खास चीज़ की ओर इशारा करने वाला शब्द",
+"translation": "",
+"simpler": ""
+},
+"meaning|en-IN|book|She held the book to her chest, then started again from the very first page.": {
+"meaning": "a set of pages with writing or pictures",
+"simpler": "story"
+},
+"meaning|en-IN|to|She held the book to her chest, then started again from the very first page.": {
+"meaning": "against; close to",
+"simpler": "against"
+},
+"meaning|hi-IN|to|She held the book to her chest, then started again from the very first page.": {
+"meaning": "से लगाकर",
+"simpler": "against",
+"translation": "से"
+},
+"meaning|en-IN|her|She held the book to her chest, then started again from the very first page.": {
+"meaning": "the woman's own body part",
+"simpler": "the woman's"
+},
+"meaning|hi-IN|her|She held the book to her chest, then started again from the very first page.": {
+"meaning": "उसका अपना",
+"simpler": "her body",
+"translation": "उसका"
+},
+"meaning|en-IN|chest|She held the book to her chest, then started again from the very first page.": {
+"meaning": "the front of the body, below the neck",
+"simpler": ""
+},
+"meaning|hi-IN|chest|She held the book to her chest, then started again from the very first page.": {
+"meaning": "सीना, गर्दन के नीचे शरीर का आगे का हिस्सा",
+"simpler": "front of her body",
+"translation": "सीना"
+},
+"meaning|en-IN|then|She held the book to her chest, then started again from the very first page.": {
+"meaning": "after that moment, next",
+"simpler": "after that"
+},
+"meaning|hi-IN|then|She held the book to her chest, then started again from the very first page.": {
+"meaning": "इसके बाद",
+"simpler": "after that",
+"translation": "फिर"
+},
+"meaning|hi-IN|book|She held the book to her chest, then started again from the very first page.": {
+"meaning": "पढ़ने के लिए जुड़े हुए पन्ने",
+"simpler": "",
+"translation": "किताब"
+},
+"meaning|hi-IN|started|She held the book to her chest, then started again from the very first page.": {
+"meaning": "शुरू किया",
+"simpler": "began",
+"translation": "शुरू किया"
+},
+"meaning|en-IN|again|She held the book to her chest, then started again from the very first page.": {
+"meaning": "she began reading from the start one more time",
+"simpler": "one more time"
+},
+"meaning|hi-IN|again|She held the book to her chest, then started again from the very first page.": {
+"meaning": "फिर से",
+"simpler": "once more",
+"translation": "फिर से"
+},
+"meaning|en-IN|rain|Outside, it began to rain.": {
+"meaning": "water falling from the sky",
+"simpler": "water from the sky"
+},
+"meaning|hi-IN|from|She held the book to her chest, then started again from the very first page.": {
+"meaning": "जहाँ से शुरू किया",
+"simpler": "",
+"translation": "से"
+},
+"meaning|en-IN|from|She held the book to her chest, then started again from the very first page.": {
+"meaning": "starting at the first page again",
+"simpler": "starting"
+},
+"meaning|en-IN|started|She held the book to her chest, then started again from the very first page.": {
+"meaning": "began to read or do something once more",
+"simpler": "began again"
+},
+"meaning|en-IN|very|She held the book to her chest, then started again from the very first page.": {
+"meaning": "starting at the absolute beginning",
+"simpler": "the absolute"
+},
+"meaning|en-IN|first|She held the book to her chest, then started again from the very first page.": {
+"meaning": "the one at the start of the book",
+"simpler": "beginning"
+},
+"meaning|hi-IN|very|She held the book to her chest, then started again from the very first page.": {
+"meaning": "‘very first’ यानी सबसे पहला",
+"simpler": "",
+"translation": "सबसे"
+},
+"meaning|hi-IN|page|She held the book to her chest, then started again from the very first page.": {
+"meaning": "किताब का पहला पन्ना",
+"simpler": "sheet",
+"translation": "पन्ना"
+},
+"meaning|hi-IN|first|She held the book to her chest, then started again from the very first page.": {
+"meaning": "सबसे पहले वाला",
+"simpler": "",
+"translation": "शुरुआती"
+},
+"meaning|en-IN|This|This time, she was not alone.": {
+"meaning": "points to the time happening now",
+"simpler": ""
+},
+"meaning|hi-IN|This|This time, she was not alone.": {
+"meaning": "यह वाली; अभी की",
+"simpler": "",
+"translation": "इस"
+},
+"meaning|en-IN|time|This time, she was not alone.": {
+"meaning": "one of the times that something happens",
+"simpler": "turn"
+},
+"meaning|hi-IN|time|This time, she was not alone.": {
+"meaning": "बार",
+"simpler": "turn",
+"translation": "बार"
+},
+"meaning|hi-IN|she|This time, she was not alone.": {
+"meaning": "मीरा",
+"simpler": "Meera",
+"translation": "वह"
+},
+"meaning|en-IN|she|This time, she was not alone.": {
+"meaning": "the female person the story is talking about"
+},
+"meaning|hi-IN|was|This time, she was not alone.": {
+"meaning": "थी",
+"simpler": "",
+"translation": "थी"
+},
+"meaning|en-IN|not|This time, she was not alone.": {
+"meaning": "used to say no; she did have someone with her",
+"simpler": ""
+},
+"meaning|hi-IN|not|This time, she was not alone.": {
+"meaning": "नहीं",
+"simpler": "",
+"translation": "नहीं"
+},
+"meaning|en-IN|alone|This time, she was not alone.": {
+"meaning": "without anyone else",
+"simpler": "by herself"
+},
+"meaning|hi-IN|alone|This time, she was not alone.": {
+"meaning": "जिसके साथ कोई न हो",
+"simpler": "by herself",
+"translation": "अकेली"
+},
+"explain|en-IN|Outside, it began to rain.|": {
+"answer": "Rain started to fall outside."
+},
+"explain|hi-IN|Outside, it began to rain.|": {
+"answer": "बाहर बारिश होने लगी।"
+},
+"simplify|en-IN|Outside, it began to rain.|": {
+"answer": "It started to rain outside."
+},
+"meaning|en-IN|was|This time, she was not alone.": {
+"meaning": "tells how she was then",
+"simpler": ""
+},
+"summarise|en-IN|Outside, it began to rain.|": {
+"answer": "Outside, it began to rain."
+},
+"summarise|hi-IN|Outside, it began to rain.|": {
+"answer": "बाहर बारिश होने लगी।"
+},
+"translate|hi-IN|Outside, it began to rain.|": {
+"answer": "बाहर बारिश शुरू हो गई।"
+},
+"translate|mr-IN|Outside, it began to rain.|": {
+"answer": "बाहेर पाऊस पडायला लागला."
+},
+"explain|en-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "She hugged the book. Then she went back to the first page and started reading again."
+},
+"explain|hi-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "उसने किताब को सीने से लगाया। फिर वह पहले पन्ने से दोबारा पढ़ने लगी।"
+},
+"simplify|en-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "She held the book close to her. Then she started again from the first page."
+},
+"simplify|hi-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "She held the book close to her. Then she started again from the first page."
+},
+"summarise|en-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "She held the book to her chest, then started again from the very first page."
+},
+"meaning|en-IN|page|She held the book to her chest, then started again from the very first page.": {
+"meaning": "one side of a sheet in a book",
+"simpler": "sheet"
+},
+"translate|hi-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "उसने किताब को अपनी छाती से लगाया, फिर पहले पृष्ठ से फिर से शुरू किया।"
+},
+"simplify|hi-IN|Outside, it began to rain.|": {
+"answer": "It started to rain outside."
+},
+"translate|mr-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "तिने पुस्तक छातीशी लावले, मग पहिल्या पानापासून पुन्हा सुरुवात केली."
+},
+"explain|en-IN|This time, she was not alone.|": {
+"answer": "The first time, she read by herself. Now she felt that someone was with her."
+},
+"explain|hi-IN|This time, she was not alone.|": {
+"answer": "इस बार उसे लगा कि कोई उसके साथ है।"
+},
+"simplify|en-IN|This time, she was not alone.|": {
+"answer": "She had someone with her this time. She was not by herself anymore."
+},
+"simplify|hi-IN|This time, she was not alone.|": {
+"answer": "This time, she had someone with her. She was not by herself."
+},
+"summarise|en-IN|This time, she was not alone.|": {
+"answer": "This time, she had someone with her."
+},
+"summarise|hi-IN|This time, she was not alone.|": {
+"answer": "इस बार, वह अकेली नहीं थी।"
+},
+"summarise|hi-IN|She held the book to her chest, then started again from the very first page.|": {
+"answer": "उसने किताब को अपनी छाती से लगाया, फिर सबसे पहले पन्ने से फिर से शुरू किया।"
+},
+"translate|hi-IN|This time, she was not alone.|": {
+"answer": "इस बार, वह अकेली नहीं थी।"
+},
+"translate|mr-IN|This time, she was not alone.|": {
+"answer": "या वेळी ती एकटी नव्हती."
+},
+"explain|en-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "It started to rain. She held the book close and read it again from the first page. This time she felt that someone was with her."
+},
+"explain|hi-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "बाहर बारिश होने लगी। उसने किताब को अपनी छाती से लगा लिया और पहले पन्ने से फिर से पढ़ना शुरू किया, इस बार वह अकेली नहीं थी।"
+},
+"simplify|hi-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "It started to rain outside. She held the book close to her. Then she started again from the first page. This time, she was not alone."
+},
+"summarise|hi-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "बाहर बारिश होने लगी, उसने किताब को अपनी छाती से लगा लिया और फिर से पहले पन्ने से शुरू किया, इस बार वह अकेली नहीं थी।"
+},
+"summarise|en-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "As it began to rain, she held the book close and started again from the first page. This time, she was not alone."
+},
+"translate|hi-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "बाहर बारिश शुरू हो गई। उसने किताब को अपनी छाती से लगाया, फिर पहले पृष्ठ से फिर से शुरू किया। इस बार, वह अकेली नहीं थी।"
+},
+"translate|mr-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "बाहेर पाऊस सुरू झाला. तिने पुस्तक छातीशी धरले, मग पहिल्या पानापासून पुन्हा सुरुवात केली. यावेळी ती एकटी नव्हती."
+},
+"simplify|en-IN|Outside, it began to rain. She held the book to her chest, then started again from the very first page. This time, she was not alone.|": {
+"answer": "It started to rain outside. She held the book close to her. Then she started again from the first page. This time, she was not alone."
+},
+"explain|en-IN|It was Grandfather’s.|": {
+"answer": "The handwriting was Grandfather’s. He had written the line in the book."
+},
+"meaning|en-IN|The|The Book Under the Lamp": {
+"meaning": "points to something certain",
+"simpler": ""
+},
+"meaning|en-IN|the|The Book Under the Lamp": {
+"meaning": "points to something certain",
+"simpler": ""
+},
+"meaning|en-IN|Under|The Book Under the Lamp": {
+"meaning": "below",
+"simpler": "below"
+},
+"meaning|en-IN|Lamp|The Book Under the Lamp": {
+"meaning": "something that gives light",
+"simpler": "a light"
+},
+"meaning|en-IN|Meera|Meera faltered.": {
+"meaning": "the name of a girl",
+"simpler": ""
+},
+"meaning|hi-IN|The|The Book Under the Lamp": {
+"meaning": "किसी खास चीज़ की ओर इशारा करने वाला शब्द",
+"simpler": "",
+"translation": ""
+},
+"meaning|hi-IN|Book|The Book Under the Lamp": {
+"meaning": "पढ़ने के लिए जुड़े हुए पन्ने",
+"simpler": "",
+"translation": "किताब"
+},
+"meaning|hi-IN|Lamp|The Book Under the Lamp": {
+"meaning": "रोशनी देने वाली चीज़",
+"simpler": "a light",
+"translation": "दीया"
+},
+"meaning|hi-IN|Meera|Meera knew that handwriting.": {
+"meaning": "एक लड़की का नाम",
+"simpler": "",
+"translation": "मीरा"
+},
+"explain|en-IN|The Book Under the Lamp|": {
+"answer": "This is the name of the story. It is about a book that is read by the light of a lamp."
+},
+"explain|hi-IN|The Book Under the Lamp|": {
+"answer": "यह कहानी का नाम है। यह एक ऐसी किताब की कहानी है, जो दीये की रोशनी में पढ़ी जाती है।"
+},
+"simplify|en-IN|The Book Under the Lamp|": {
+"answer": "The book below the lamp. This is the name of the story."
+}
+},
+"questions": {
+"en-IN": [
+{
+"question": "Where was the old book?",
+"answer": "In Grandfather’s trunk.",
+"line": 1
+},
+{
+"question": "What did the pencil note ask the reader to do?",
+"answer": "Read the book aloud.",
+"line": 4
+},
+{
+"question": "What happened to the lamp when Meera read the first sentence?",
+"answer": "It grew a little brighter.",
+"line": 5
+},
+{
+"question": "What opened by itself?",
+"answer": "The window.",
+"line": 6
+},
+{
+"question": "Whose handwriting was it?",
+"answer": "Grandfather’s.",
+"line": 12
+}
+],
+"hi-IN": [
+{
+"question": "पुरानी किताब कहाँ थी?",
+"answer": "दादाजी के संदूक में।",
+"line": 1
+},
+{
+"question": "पेंसिल से क्या लिखा था?",
+"answer": "इस किताब को ज़ोर से पढ़ो।",
+"line": 4
+},
+{
+"question": "मीरा ने पहला वाक्य पढ़ा तो दीये को क्या हुआ?",
+"answer": "वह थोड़ा और तेज़ हो गया।",
+"line": 5
+},
+{
+"question": "अपने आप क्या खुल गया?",
+"answer": "खिड़की।",
+"line": 6
+},
+{
+"question": "वह लिखावट किसकी थी?",
+"answer": "दादाजी की।",
+"line": 12
+}
+]
+}
+}

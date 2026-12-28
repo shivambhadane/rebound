@@ -30,7 +30,18 @@ async function saved(mode, run) {
 
 const waiting = new Map(); // Two taps on the same thing make one paid call.
 
+/* The sample book's answers come with it, so they are free, instant and never run out. */
+let ready = null; // A promise of them while the sample is open.
+export function useSaved(url) {
+  ready = url ? fetch(url).then((response) => (response.ok ? response.json() : null)).catch(() => null) : null;
+}
+const nameOf = (path, { action = "translate", text, sentence = "", help_language: into }) => [action, into, text, sentence].join("|");
+/** Questions about the sample: [{ question, answer, line }], or null. line is a position in the book. */
+export const savedQuestions = async (language) => (await ready)?.questions?.[language] || null;
+
 async function ask(path, body, quiet) {
+  const own = ready && body.text && (await ready)?.answers?.[nameOf(path, body)];
+  if (own) return { unsure: false, ...own, saved: true };
   const key = JSON.stringify([VERSION, path, body]);
   const known = await saved("readonly", (answers) => answers.get(key));
   if (known) return { ...known, saved: true };

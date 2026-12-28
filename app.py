@@ -281,7 +281,7 @@ async def hear(request: Request):
     if not any(c.isalnum() for c in heard):
         return {"heard": "", "language": "", "command": "unclear"}
     wanted = await run_in_threadpool(paid, request, "choose", 1, sarvam.command, heard)
-    return {"heard": heard, "language": language if language in sarvam.LANGUAGES else "", "command": wanted}
+    return {"heard": heard, "language": language if language in sarvam.LANGUAGES else "", **wanted}
 
 
 def as_pdf(pictures: list[bytes]) -> bytes:

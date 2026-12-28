@@ -8,27 +8,28 @@
   <meta name="theme-color" content="#fbfcf7">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/GoogleSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
   <!-- Raise every v on this page when a file in public/ changes, so no browser goes on using an old copy. -->
   <script type="importmap">
   { "imports": {
-    "./book.js": "./book.js?v=3",
-    "./entry.js": "./entry.js?v=3",
-    "./help.js": "./help.js?v=3",
-    "./letters.js": "./letters.js?v=3",
-    "./library.js": "./library.js?v=3",
-    "./listen.js": "./listen.js?v=3",
-    "./menu.js": "./menu.js?v=3",
-    "./pdf.js": "./pdf.js?v=3",
-    "./scan.js": "./scan.js?v=3",
-    "./shelf.js": "./shelf.js?v=3",
-    "./shelves.js": "./shelves.js?v=3",
-    "./story.js": "./story.js?v=3"
+    "./book.js": "./book.js?v=5",
+    "./entry.js": "./entry.js?v=5",
+    "./help.js": "./help.js?v=5",
+    "./letters.js": "./letters.js?v=5",
+    "./library.js": "./library.js?v=5",
+    "./listen.js": "./listen.js?v=5",
+    "./menu.js": "./menu.js?v=5",
+    "./pdf.js": "./pdf.js?v=5",
+    "./rebound.js": "./rebound.js?v=5",
+    "./scan.js": "./scan.js?v=5",
+    "./shelf.js": "./shelf.js?v=5",
+    "./shelves.js": "./shelves.js?v=5",
+    "./story.js": "./story.js?v=5"
   } }
   </script>
 </head>
 <body>
-  <p id="announce" class="hidden-text" role="status"></p>
+  <p id="announce" class="hidden-text" aria-live="polite" aria-atomic="true"></p>
 
   <!-- Landing page -->
   <div id="home" class="plain" hidden>
@@ -89,7 +90,7 @@
           </div>
           <div class="preview">
             <p id="preview" data-step="3">There was an old book in Grandfather’s trunk. <mark>Its pages had yellowed and its binding had come loose.</mark> She read the first sentence, and the lamp in the room grew a little brighter.</p>
-            <p id="preview-note" role="status"></p>
+            <p id="preview-note" aria-live="polite" aria-atomic="true"></p>
           </div>
         </div>
       </section>
@@ -216,8 +217,8 @@
         </section>
       </div>
       <div id="views" role="group" aria-label="Which books to show"></div>
-      <p id="filling" role="status"></p>
-      <p id="library-empty" role="status"></p>
+      <p id="filling" aria-live="polite" aria-atomic="true"></p>
+      <p id="library-empty" aria-live="polite" aria-atomic="true"></p>
       <ul id="volumes" aria-label="Books"></ul>
       <div id="all-notes"></div>
       <p class="note">Your books, notes and progress stay in this browser. They are not on your other devices.</p>
@@ -256,8 +257,32 @@
       <div id="room">
         <div class="tiles" aria-hidden="true"></div>
         <p id="book-notice" class="card" hidden></p>
-        <p id="toast" aria-hidden="true" hidden></p>
+        <div id="toast" hidden><span id="toast-text" aria-hidden="true"></span><button id="undo">Undo</button></div>
+        <div id="chat" role="group" aria-label="Talk to your book" hidden>
+          <button id="chat-go" aria-label="Speak"><span id="chat-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <div id="chat-words">
+            <p id="chat-state" aria-hidden="true"></p>
+            <p id="chat-heard"></p>
+            <p id="chat-text"></p>
+            <p id="chat-try">Try “What does this mean?”, “Highlight this in pink”, “Bookmark this line” or “Add a note”.</p>
+          </div>
+          <button id="chat-close" aria-label="Stop talking">×</button>
+        </div>
         <button id="go-back" class="main-button" hidden></button>
+        <section id="rebound" aria-labelledby="rebound-title" hidden>
+          <p id="rebound-title" tabindex="-1"><small>Before you go on</small> <span id="rebound-question"></span></p>
+          <form id="rebound-form" novalidate>
+            <input id="rebound-reply" maxlength="900" autocomplete="off" aria-label="Your answer" placeholder="Your answer">
+            <button type="button" id="rebound-mic" class="round" aria-pressed="false" aria-label="Say your answer" title="Say your answer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg></button>
+            <button class="main-button">Check</button>
+          </form>
+          <div id="rebound-said" aria-live="polite" aria-atomic="true"></div>
+          <div class="row-of">
+            <button id="rebound-forgot" class="line-button">I forgot. Take me back</button>
+            <button id="rebound-listen" class="main-button" hidden>Listen from here</button>
+            <button id="rebound-close" class="line-button">Not now</button>
+          </div>
+        </section>
         <div id="spread">
           <figure id="original" hidden>
             <img id="original-image" alt="">
@@ -321,7 +346,9 @@
       <div class="row">
         <button class="line-button turn-back">Previous page</button>
         <button id="phone-light" class="line-button">Light</button>
+        <button id="marker" class="round" aria-pressed="false" aria-keyshortcuts="G"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5l6 6-8.6 8.6-6-6z"/><path d="M5.9 12.1l6 6-2.4 1.6H5.2l-.9-.9 1.6-2.4z"/><path class="ink" d="M3 22.4h18"/></svg></button>
         <button id="play" class="main-button" aria-keyshortcuts="Space">Listen</button>
+        <button id="mic" class="round" aria-pressed="false" aria-label="Talk to your book" title="Talk to your book"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg></button>
         <div id="steps" role="group" aria-label="Sentences on these pages"></div>
         <button id="phone-size" class="line-button">Text size</button>
         <button id="phone-view" class="line-button view"></button>
@@ -369,6 +396,7 @@
     <div class="phone-only row-of">
       <button class="line-button open-eyes">Eyes-free</button>
       <button class="line-button full">Full screen</button>
+      <button class="line-button view"></button>
       <button class="line-button zoom-in">Closer</button>
       <button class="line-button zoom-out">Further away</button>
     </div>
@@ -378,6 +406,7 @@
       <select id="sleep"><option value="">Off</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="chapter">End of this chapter</option></select></label>
     <label class="choice"><span>Storyteller moods<small>Slower in sad parts, quicker in tense ones.</small></span><input type="checkbox" role="switch" id="moods"></label>
     <label class="choice" id="sound-choice"><span>Sound of the pages</span><input type="checkbox" role="switch" id="sound"></label>
+    <label class="choice"><span>Ask me when I come back<small>One question about what you read before.</small></span><input type="checkbox" role="switch" id="rebounds"></label>
     <label class="choice"><span>Single-key shortcuts<small>Turn off if they clash with your screen reader or voice control.</small></span><input type="checkbox" role="switch" id="keys"></label>
     <details id="shortcuts">
       <summary>Keyboard shortcuts</summary>
@@ -388,6 +417,7 @@
         <div><dt>Enter</dt><dd>On a sentence: listen from here</dd></div>
         <div><dt>M</dt><dd>Meaning of the chosen word</dd></div>
         <div><dt>H, N, B</dt><dd>Highlight, note, bookmark</dd></div>
+        <div><dt>G, U</dt><dd>Pick up the highlighter, undo</dd></div>
         <div><dt>X, S, C</dt><dd>Explain the line, summarise the page, catch me up</dd></div>
         <div><dt>R, W</dt><dd>Repeat the sentence, where am I?</dd></div>
         <div><dt>+ −</dt><dd>Faster, slower</dd></div>
@@ -438,7 +468,7 @@
   </dialog>
 
   <noscript><p>Rebound needs JavaScript to show and narrate your book.</p></noscript>
-  <script src="app.js?v=3" type="module"></script>
-  <script src="home.js?v=3" type="module"></script>
+  <script src="app.js?v=5" type="module"></script>
+  <script src="home.js?v=5" type="module"></script>
 </body>
 </html>

@@ -155,6 +155,20 @@ export function createStory(reader) {
 
   const SAID = { yes: "Yes, you remember it.", partly: "Partly. Here is the rest:", not_yet: "Not yet. Here it is:" };
 
+  /** One question whose answer is on an earlier page, or null. anywhere: the pages on show will do as well. */
+  async function oneQuestion(anywhere) {
+    const { positions, sent } = about({ letters: RECALL });
+    const saved = await helper.savedQuestions(sent.helpLanguage);
+    const { questions = [] } = saved ? { questions: saved } : await helper.questions(sent);
+    const known = questions.map(({ question, answer: right, line }) => ({
+      question, answer: right, position: saved ? line : positions[line], language: sent.helpLanguage,
+    })).filter(({ position }) => position <= reader.last());
+    const before = known.filter(({ position }) => !reader.onShow(position));
+    const pool = before.length || !anywhere ? before : known;
+    const one = pool[Math.floor(Math.random() * pool.length)];
+    return one ? { ...one, line: reader.sentences()[one.position].text } : null;
+  }
+
   const showQuestions = (area) => show(area, async () => {
     const { positions, sent } = about({ letters: RECALL });
     const { unsure, questions } = await helper.questions(sent);
@@ -168,7 +182,7 @@ export function createStory(reader) {
       box.maxLength = 900;
       label.append(box);
       const said = make("div", "", "said");
-      said.role = "status";
+      said.setAttribute("aria-live", "polite"); // Orca skips role="status".
       const reveal = (words) => {
         const real = make("p", right);
         real.lang = sent.helpLanguage;
@@ -209,7 +223,7 @@ export function createStory(reader) {
       return one;
     };
     const rows = make("div", "", "row-of");
-    rows.append(button("Catch me up", () => showRecap(area)), button("Help me remember", () => showQuestions(area)),
+    rows.append(button("Catch me up", () => showRecap(area)), button("Test my memory", () => reader.test(area)), button("Three questions", () => showQuestions(area)),
       button(reader.visible() === 1 ? "Summarise this page" : "Summarise these pages", () => summarise(area)), ...reader.pictures());
 
     const form = make("form", "", "ask");
@@ -272,7 +286,7 @@ export function createStory(reader) {
     search.append(words, make("button", "Search", "line-button"));
     const results = make("div", "", "answers");
     const status = make("p", "", "note");
-    status.role = "status";
+    status.setAttribute("aria-live", "polite"); // Orca skips role="status".
     search.addEventListener("submit", (event) => {
       event.preventDefault();
       looked = wanted.value.trim();
@@ -316,5 +330,5 @@ export function createStory(reader) {
     return [search, status, results, go, make("h2", "Chapters"), chapters.length ? list : make("p", "This book does not list its chapters. Go to a page or search instead.", "note")];
   }
 
-  return { storyTab, findTab, recap, answer, NOT_YET, ask(text, language) { question = text; if (shown) showAnswer(shown, text, language); }, show };
+  return { storyTab, findTab, recap, oneQuestion, answer, NOT_YET, ask(text, language) { question = text; if (shown) showAnswer(shown, text, language); }, show };
 }
