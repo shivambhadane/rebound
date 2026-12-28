@@ -1,6 +1,6 @@
 # Testing
 
-As of 27 Dec 2026, all 116 automated tests pass. They use simulated Sarvam replies and cost nothing.
+As of 28 Dec 2026, all 126 automated tests pass. They use simulated Sarvam replies and cost nothing.
 
 ## Run the tests
 
@@ -45,7 +45,6 @@ To test by hand, start the server with `REBOUND_TEST=1 .venv/bin/uvicorn app:app
 | Real pages in Chrome | 21 checks pass: page order, cover, highlights, notes, voice, picture pages, large text and back, and phone size. The file and library checks pass in both views |
 | Real pages: speed | A 768-page book opens in 0.8 seconds; pages turn at 60 frames a second, with 2 slow frames in 8 turns |
 | Saved 4-page English book in the new reader | All 119 sentences are laid out, across 13 page turns; a turn starts in under 0.1 seconds |
-
 | Notes, highlighters, ribbons, search, recall, saved words, sleep timer, device voice | 22 checks pass with simulated replies in the 3D book, and 22 in the plain reader, mostly by keyboard |
 | Eyes-free mode | 30 checks pass by keyboard and 15 by touch at phone size, with a pretend microphone and a pretend device voice: moves, answers, a blocked microphone, and Escape while recording |
 | Contrast, button sizes and less motion | 68 checks pass: every tab and menu in all five lights has text contrast of at least 4.5:1 and buttons of at least 44 pixels |
@@ -54,23 +53,31 @@ To test by hand, start the server with `REBOUND_TEST=1 .venv/bin/uvicorn app:app
 | Real speech to text | One spoken question in each of the 11 languages was written down correctly. The Punjabi one came back in Hindi letters |
 | Real commands | 20 of 22 typed phrases in English, Hindi and Marathi were understood. The two misses were taken as questions, so nothing was changed by mistake |
 | Real scans in the 8 new languages | One made-up page each: 90% of the letters matched in Bengali, and more in the rest. Words were tapped on the Tamil, Punjabi, Malayalam and Odia pages |
+| The rebound | 16 checks pass on a laptop and 15 at phone size, with simulated replies: typed, spoken, right, wrong and forgotten answers, the way back, keyboard, and turning it off |
+| Real answers judged by Prism | 10 of 11 as expected, in English and Hindi. "dada ji" for Grandfather was not accepted |
+| Real commands after the 28 Dec changes | 40 of 41 typed phrases in English, Hindi and Marathi. "What is this word?" is taken as a question about the story |
+| Live site in Firefox and in Safari's engine (WebKit) | Every step passes at laptop and phone size: landing page, sample, page turn, voice, eyes-free mode, library, a PDF, and reload. This was the version before 28 Dec |
+| Orca, a real screen reader, with Chrome on Linux | Reads whole sentences and announces highlights, bookmarks, the place in the book and windows. Two faults were found and fixed: it read only the first words of a line, and missed short messages |
+| Daily limits, with a stand-in counter | 8 of 8: question 201 is refused, other visitors are not affected, no address is stored, the off switch and the ₹100 limit work, and no counter means no paid calls |
+| Real scans of page photos | Made to look like phone photos, with tilt, shadow and blur: 97.7% of the letters right in English and Hindi, 96.8% in Marathi. Most losses were on the cut-off next page |
+| Real scans of old Hindi and Marathi fonts | 99.8% and 99.0% of the letters right |
+| Two-column pages | A made-up page and a real paper were read in the right order. Labels in a figure can interrupt the text |
+| Real story questions | All 5 about later pages were refused and all 3 unrelated ones declined. 4 of 5 fair ones were answered |
+| Real summaries | 10 read by hand: 8 were right. One said a dead father went to the fair, and one mixed up who wore fine clothes |
 | Real spoken questions, from the browser to the answer | Two, in English and Hindi. The answer began 0.8 to 0.9 seconds after the key was let go, using a local server. A silent recording was stopped before it was sent |
 
 The voices and questions above were made by a computer, so real people, accents and noisy rooms are untested.
 
-Not tried yet: a real phone (only phone size and touch in Chrome), Safari, Firefox and a screen reader.
-
-Not tried yet: photos taken with a phone, old printed books, old Hindi or Marathi fonts, real Google sign-in, and a real online counter for the limits.
+Not tried yet: a real phone (only phone size and touch), Safari itself, screen readers other than Orca, photos from a real phone, old printed books, and real Google sign-in.
 
 ## Known faults
 
 - On a scan, a word can sometimes not be found, so a tap there does nothing. Large text always works.
 - Messages in eyes-free mode are in English only.
-- "इसका मतलब क्या है?" (what does this mean?) is taken as a question about the story, not as a request to explain the line.
 - Numbered lists can split after the number.
 - Help in Hindi for a Marathi book sometimes comes back partly in Marathi.
 - The "simpler" word can be wrong. For कल meaning yesterday, it gave परसों.
-- A summary can add a small feeling or detail the text does not say. One Marathi summary said the baker was "satisfied".
+- A summary can get a detail wrong or add one the text does not say. One said a dead father went to the fair.
 
 ## Targets to measure
 

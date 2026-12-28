@@ -4,6 +4,12 @@ Newest first. Add a row when a choice would be hard to guess from the code.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 28 Dec | When a book is opened again, it asks one question and turns back to the forgotten line | It is what the name promises, and it helps a reader pick the story up again |
+| 28 Dec | The question waits for 20 minutes away and a line on another page, and can be turned off | A question too soon, or about the open page, is only in the way |
+| 28 Dec | The sample's answers are saved with it, after being read and corrected by hand | Nobody should wait or reach a limit on their first try. Some recorded answers were wrong |
+| 28 Dec | A slow Sarvam call is given 8 seconds, then tried once more | A first answer once took 69 seconds |
+| 28 Dec | Everyday sayings such as "What does this mean?" are matched in code | Prism took this one as a question about the story, and a full stop could change its choice |
+| 28 Dec | Messages use `aria-live`, not `role="status"` | The Orca screen reader did not read the second |
 | 28 Dec | Vercel serves `public/`; the app serves it only on a laptop | Pages, fonts and the sample load fast, and the function runs only for the API |
 | 27 Dec | A silent recording is never sent | Sarvam turned silence into a Tamil "yes", and it costs money |
 | 27 Dec | A spoken command must be sure before it changes anything; a question need not be | A wrong page turn confuses someone who cannot see it. A wrong answer changes nothing |

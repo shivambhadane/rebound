@@ -42,7 +42,7 @@ flowchart TB
 | Languages | 10 Indian languages and English | The same |
 | Web files | `public/`, served by the app on a laptop | `public/`, served by Vercel itself |
 | Sign-in | Built, switched off | Off; an upgrade for later |
-| Limits on paid calls | Built, with a pretend counter in the tests | The same, with a real Upstash counter |
+| Limits on paid calls | Built, with an Upstash counter on the public site | The same |
 
 ## API
 
@@ -59,7 +59,7 @@ flowchart TB
 | `POST /api/ask` | Answer a question, and name the line that shows it | Built |
 | `POST /api/recall`, `/api/recall/check` | Three questions; yes, partly or not yet | Built |
 | `POST /api/moods` | Mood of up to 10 paragraphs | Built |
-| `POST /api/voice` | A recording becomes words and a command | Built |
+| `POST /api/voice` | A recording becomes `{ heard, language, command }`, with `pen` or `into` when a colour or a language was named | Built |
 
 `/test` appears only when `REBOUND_TEST=1`. Keep it off on a public server.
 
@@ -82,6 +82,20 @@ flowchart TB
 | Saaras v4 | Writes down what the reader says, in any of the 11 languages |
 | Translate | Lines and paragraphs, when the reader asks |
 
+Every call to Sarvam's chat, choice, speech-writing and translation services gives up after 8 seconds and is tried once more (`PATIENCE` in `sarvam.py`), so a slow service cannot hold the reader for a minute.
+
+The sample story carries its own answers in `public/sample/help.json`, so it never waits and never counts against a limit. They were made with Sarvam, then read and corrected by hand. Keys are built by `nameOf()` in `public/help.js`; a text or language that is not in the file is asked for as usual. If the sample's text changes, make this file again.
+
+## The rebound
+
+`public/rebound.js` draws the question card, and `app.js` hands it what it may do.
+
+1. When a book opens at its fifth line or later, and was last open at least 20 minutes ago, `oneQuestion()` in `public/story.js` asks for questions about the pages already read. The sample asks every time.
+2. A line that is not on the open pages is chosen, so there is something to turn back to. If there is none, nothing is asked.
+3. The card appears only if nothing else is open or playing. If the reader is already doing something, the keyboard stays where it is and the question is announced.
+4. Prism compares the answer with the right one: yes, partly or not yet. If that fails, the line itself is shown.
+5. For anything but yes, `reader.jump()` turns the pages and lights the line. "Back to page" returns to where the reader was.
+
 ## Questions without spoilers
 
 `public/story.js` decides what may be sent. The last line counted as read is the last one on the open pages, or in eyes-free mode the line the voice has reached. `readSoFar()` cuts everything after it, then picks up to 12,000 letters: the newest lines, and older ones that share a word with the question. The server never sees the rest, so no wording of a question can bring it out. The answer names a line, which is shown as a link. If the lines do not hold the answer, the reader is told so.
@@ -92,7 +106,7 @@ flowchart TB
 
 1. The reader holds the button or V. The browser records up to 25 seconds and measures how loud it was.
 2. A silent recording stops here. Sarvam once turned silence into a word that nobody said.
-3. `/api/voice` sends the rest to Saaras, then asks Prism which of 20 things was meant. A command that changes something needs a certainty of 0.6. Answers need less, because they change nothing.
+3. `/api/voice` sends the rest to Saaras, then asks Prism which of 27 things was meant. Everyday sayings such as "What does this mean?" are matched directly (`SAYINGS` in `sarvam.py`) and need no call. A command that changes something needs a certainty of 0.6. Answers need less, because they change nothing.
 4. The page does it, or sends the question to `/api/ask`. The answer is spoken, and the story goes on.
 
 Short tones mark listening, heard, thinking, done and the ends of the book. Messages use the device's voice when it has one, because that is free and quick, or else the storyteller's.

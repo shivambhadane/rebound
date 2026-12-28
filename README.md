@@ -1,10 +1,36 @@
 # Rebound
 
-Rebound makes any PDF feel like a real book. Many of us read PDFs because we can't buy every book, but a PDF never feels like one.
+**Rebound turns your PDFs into real books. And when you forget something, the book turns back to it.**
 
-It turns a PDF, scan or photo into a book with turning pages and five reading lights. You can tap a word for its meaning, ask the book a question without spoilers, listen to a storyteller, or use it without looking at the screen. It works in English and 10 Indian languages: Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
+Try it: **https://rebound-fawn.vercel.app** (no account needed)
 
-It is an entry for the Read More Books track of the Sarvam Year-End Hackathon.
+Many of us read PDFs because we can't buy every book, but a PDF never feels like one, and it is easy to leave half-read. Rebound turns a PDF, scan or photo into a book with turning pages and five reading lights. You can tap a word for its meaning, ask the book a question without spoilers, listen to a storyteller, or use it without looking at the screen.
+
+It works in English and 10 Indian languages: Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. It is an entry for the Read More Books track of the Sarvam Year-End Hackathon.
+
+## Judge it in 60 seconds
+
+1. Open the [sample story](https://rebound-fawn.vercel.app/#sample) and turn a few pages.
+2. Tap a word and choose **Meaning**.
+3. Press **Listen**. The line being read lights up, and the pages turn by themselves.
+4. Press the microphone and say “What does this mean?”, then “Highlight this in pink”.
+5. Go to the **Library** and open the story again. It asks you one question. Answer wrongly, and the pages turn back to the line you forgot.
+6. Add a PDF of your own.
+
+If the question does not appear, turn to the second page or later first, or press **Test my memory** in the Story tab.
+
+## What Sarvam does here
+
+| Product | What it does in Rebound | Code |
+| --- | --- | --- |
+| Document AI | Reads scans, photos and PDFs with damaged text | [`start_scan()`](sarvam.py#L93) |
+| Bulbul v4 Flash | Reads the story aloud, with one voice for each language | [`speak()`](sarvam.py#L127) |
+| Sarvam 105B | Explains words and lines, sums up, answers questions, and writes the memory questions | [`explain_word()`](sarvam.py#L263), [`ask()`](sarvam.py#L351), [`recall()`](sarvam.py#L362) |
+| Prism | Decides which command was spoken, whether an answer was right, and the mood of a paragraph | [`command()`](sarvam.py#L455), [`check_recall()`](sarvam.py#L515), [`moods()`](sarvam.py#L502) |
+| Saaras v4 | Writes down what you say | [`listen()`](sarvam.py#L378) |
+| Sarvam Translate | Translates a line or a paragraph | [`translate()`](sarvam.py#L308) |
+
+Two things are done in code and not left to a model: text you have not reached is removed before a question is sent (`readSoFar()` in [`public/story.js`](public/story.js)), and silence is never sent.
 
 ## Run it
 
@@ -27,6 +53,9 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 - Add PDFs, JPGs or PNGs up to 100 MB each, many at once, with hundreds of pages. Text pages are free.
 - Keep every book in your library: Reading, Not started and Finished, with how much is read and about how long is left. Rename a book, mark it finished, reset it to start again, or remove it.
 - Tap any word for a small menu: Meaning, Listen, Note, and four highlighters. Yellow is important, green is "I like this", blue is a question and pink is "remember". Each has its own sign as well as its colour.
+- Drag over any words to select them, then pick a colour, or ask for an explanation or a translation. On a phone, hold a finger on a word, then drag. The margins still turn the page.
+- Pick up the highlighter to colour with every drag, or a whole line with one tap. Every change can be undone.
+- Tap the microphone and speak in English or any of ten Indian languages: “What does this mean?”, “Highlight this in pink”, “Bookmark this line”, “Add a note”, “Translate this into Hindi”. The book lights the line it is about, answers aloud and listens again. Silence is never sent.
 - Bookmark a page with a red, blue, green or gold ribbon. Write a note on any line. Save a word with its meaning. One Notes list holds them all, and the library lists them from every book.
 - Read your own pages, exactly as they are in the PDF, in a 3D book with paper that bends. The first page becomes the cover, and the book takes the shape and thickness of yours. Turn pages with buttons, keys, dragging or swiping.
 - Press Large text to read the same story in big, clean type, without headers and page numbers.
@@ -34,6 +63,7 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 - See what a word means in its sentence. Explain, simplify or translate a line or a paragraph, or summarise the pages you can see, in any of the 11 languages, and hear the answer.
 - Ask the book a question, typed or spoken. The answer comes only from the pages you have reached and shows the line it came from.
 - Catch up on the story so far, or answer three small questions to help you remember it.
+- **The rebound:** open a book again after 20 minutes or more, and it asks one question about what you read. Type or say the answer. If you forgot, the pages turn back to the line and light it, and you can listen from there or go back to your page. It can be turned off under More.
 - Find words, open a chapter or go to a page, then go back to where you were.
 - Fill the whole screen with the book, or zoom in on a page.
 - Listen from any sentence, at 0.75 to 2 times the speed. The storyteller slows down in sad parts and speeds up in tense ones. The spoken sentence is tinted and underlined, on scans too, and the pages turn by themselves. A sleep timer can stop the story.
@@ -55,6 +85,7 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 | Shift + arrow keys, on a sentence | Choose a word |
 | M, on a sentence | Meaning of the chosen word |
 | H, B, N | Highlight the line, bookmark the page, write a note on the line |
+| G, U | Pick up the highlighter, undo the last change |
 | Enter, on a sentence | Listen from there |
 
 The single-letter keys can be turned off under More, for people whose screen reader or voice control uses them.
@@ -102,10 +133,12 @@ After that, every push to `main` goes live. Do not set `REBOUND_TEST` there.
 
 - Some Hindi and Marathi PDFs give damaged text, so their pages are scanned and cost money.
 - Numbered lists can split after the number.
-- Sign-in and the limits are built, but have not been tried with real Google sign-in or a real online counter.
-- Every Sarvam service has been tried for real, but with little text: one made-up page, one voice and one spoken question in each language. The automated tests use simulated replies.
+- Sign-in is built but switched off, and has not been tried with real Google sign-in.
+- Answers can be wrong. In a check of 10 summaries, 2 had a mistake about who did what. The book always shows the line, so you can see for yourself.
+- The sample story's word and line help was made with Sarvam, then read and corrected by hand, and is saved with the story so that it is instant. In your own books, answers come straight from Sarvam.
+- Every Sarvam service has been tried for real, but with little text: one voice, one page and one spoken question in each language, all made by a computer. Noisy rooms and real accents are untested. The automated tests use simulated replies.
 - In eyes-free mode, the app's own messages are in English. The story and the answers are in your languages.
-- No blind reader has tried Rebound yet, and it has not been tried with a screen reader, on a real phone, or in Safari or Firefox.
+- Rebound is built for blind readers, but none has tried it yet. It was checked with one screen reader (Orca, on Linux), in Firefox and in Safari's engine, but not on a real phone or in Safari itself.
 - Clearing the browser's data removes your books and notes, and nothing moves between devices. Everyone who uses the same browser shares one library.
 - People on the same office or college network share one visitor's daily limit.
 - Time left is a guess from the length of the text, at about 170 words a minute.
@@ -131,9 +164,10 @@ After that, every push to `main` goes live. Do not set `REBOUND_TEST` there.
 | `public/story.js` | Chapters, search, questions about the story |
 | `public/listen.js` | Eyes-free mode, the microphone and the device's voice |
 | `public/help.js` | Asks for help with words and text, and saves the answers |
+| `public/rebound.js` | Asks one question when you come back, and turns the pages to the line you forgot |
 | `public/entry.js` | The sign-in window |
 | `public/home.js` | The steps shown on the landing page |
-| `public/sample/`, `public/books/` | The sample story and the free books |
+| `public/sample/`, `public/books/` | The sample story, with its voice and answers, and the free books |
 | `public/` | The landing page and the reader |
 
 The architecture, design, decisions and test results are in [docs/](docs/README.md).

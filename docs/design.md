@@ -58,6 +58,7 @@ No paper is pure white, in any light. Real pages keep their own colours, and the
 - [x] Eyes-free screen
 - [x] Saved words, in the Notes list
 - [x] Catch-up, questions about the story and recall questions, in the Story tab
+- [x] The rebound: a card over the bottom of the page, or the top when it would cover the lit line
 
 The reader now follows [design/rebound-real-book.html](design/rebound-real-book.html). It replaces the flat page turn and the framed book in the design README. The framed book is still used when 3D cannot start.
 

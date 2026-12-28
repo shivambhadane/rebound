@@ -18,6 +18,7 @@ Turns a PDF, scan or photo, in English or 10 Indian languages, into a book to re
 - Plain HTML, CSS and JavaScript. No build step, framework or database; the one exception is the online counter in `limits.py`. PDF.js is copied into `public/vendor/`.
 - An added book shows the PDF's own pages, one for one. Never re-set, crop or reorder them; `public/letters.js` finds the words on them. Large text is the reader's choice, and the free books always use it.
 - The library is `public/shelves.js`; notes, highlights, bookmarks and saved words are in `public/app.js`, tied to a line's key and never to a page number.
+- The question on coming back is `public/rebound.js`. The sample's saved answers are in `public/sample/help.json`; correct them by hand, and make them again if the sample's text changes.
 - Books in `public/books/` must be out of copyright. Never publish the owner's own books.
 - Never commit anything from `testingbooks/` or `book/`.
 
