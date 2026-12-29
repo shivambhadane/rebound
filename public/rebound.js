@@ -4,11 +4,11 @@ import * as helper from "./help.js";
 import { dictate } from "./listen.js";
 
 const $ = (id) => document.getElementById(id);
-const AWAY = 20 * 60 * 1000; // A shorter break is not long enough to forget.
+export const AWAY = 20 * 60 * 1000; // A shorter break is not long enough to forget.
 const SETTLE = 1200; // Let the book open first.
 
 /**
- * reader: { question(anywhere), jump(position), listen(position), quiet(), pageOf(position), low(position), announce(text), home() }
+ * reader: { question(anywhere), jump(position), listen(position), quiet(), pageOf(position), low(position), announce(text), home(), answered() }
  * quiet() is true when nothing else has the reader's attention.
  */
 export function createRebound(reader) {
@@ -58,6 +58,7 @@ export function createRebound(reader) {
   /** Show the answer, and turn the pages back to its line unless the reader knew it. */
   function reveal(words, back) {
     const { answer, position } = asked;
+    reader.answered();
     $("rebound-form").hidden = $("rebound-forgot").hidden = true;
     $("rebound-listen").hidden = !back;
     $("rebound-close").textContent = back ? "Close" : "Carry on";
@@ -121,9 +122,8 @@ export function createRebound(reader) {
 
   return {
     close,
-    /** The reader has come back. since is when they last opened the book, or 0 to ask at once. */
-    async welcome(since) {
-      if (Date.now() - since < AWAY) return;
+    /** The reader has come back after a while. */
+    async welcome() {
       const mine = ++turn;
       const [found] = await Promise.all([reader.question(false).catch(() => null), new Promise((done) => setTimeout(done, SETTLE))]);
       if (found && mine === turn && reader.quiet()) show(found);

@@ -416,6 +416,7 @@ COMMANDS = {
     "explain": "Explain this, it or this line, such as: what does this mean, explain this, I did not understand",
     "summarise": "Give a short summary of this page",
     "recap": "Remind them of the whole story so far, or what they have missed",
+    "remember": "Ask me a question to test my memory of the story",
     "highlight": "Highlight, mark or colour this line",
     "unhighlight": "Take the highlight or the colour off this line",
     "bookmark": "Put a bookmark here, or save this page",
@@ -440,6 +441,7 @@ SAYINGS = {
     ),
     "undo": ("undo", "undo that", "undo this", "undo it", "वापस करो", "इसे वापस करो", "परत करा"),
     "back": ("go back one sentence",),
+    "remember": ("test me", "test my memory", "ask me a question", "मेरी याददाश्त परखो", "मुझसे एक सवाल पूछो", "मला एक प्रश्न विचारा"),
     "help": ("help", "what can i say", "what can i do", "मैं क्या बोल सकता हूँ", "मैं क्या बोल सकती हूँ", "मी काय बोलू शकतो", "मी काय बोलू शकते"),
 }
 SAID = {words: name for name, sayings in SAYINGS.items() for words in sayings}

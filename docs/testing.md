@@ -1,6 +1,6 @@
 # Testing
 
-As of 28 Dec 2026, all 126 automated tests pass. They use simulated Sarvam replies and cost nothing.
+As of 29 Dec 2026, all 127 automated tests pass. They use simulated Sarvam replies and cost nothing.
 
 ## Run the tests
 
@@ -54,6 +54,10 @@ To test by hand, start the server with `REBOUND_TEST=1 .venv/bin/uvicorn app:app
 | Real commands | 20 of 22 typed phrases in English, Hindi and Marathi were understood. The two misses were taken as questions, so nothing was changed by mistake |
 | Real scans in the 8 new languages | One made-up page each: 90% of the letters matched in Bengali, and more in the rest. Words were tapped on the Tamil, Punjabi, Malayalam and Odia pages |
 | The rebound | 16 checks pass on a laptop and 15 at phone size, with simulated replies: typed, spoken, right, wrong and forgotten answers, the way back, keyboard, and turning it off |
+| Eyes-free mode after the 29 Dec changes | 17 checks pass on a laptop, 16 at phone size and 12 in total silence, with simulated replies: opening from the landing page, Ask with one press, the question aloud, right, wrong, forgotten and missing answers, going back to the reader's place, and letting the microphone go |
+| The rebound by voice, with the real service | One made-up voice said "It was the old door." It was written down, judged wrong, and the line was read from the book, in 12 seconds from the landing page |
+| Orca in eyes-free mode | Announces the way in, the first message and each button |
+| Full screen, and a still book | 29 checks pass on a laptop and 26 at phone size: nothing is drawn while nobody touches the book, in any light, and each corner tool works |
 | Real answers judged by Prism | 10 of 11 as expected, in English and Hindi. "dada ji" for Grandfather was not accepted |
 | Real commands after the 28 Dec changes | 40 of 41 typed phrases in English, Hindi and Marathi. "What is this word?" is taken as a question about the story |
 | Live site in Firefox and in Safari's engine (WebKit) | Every step passes at laptop and phone size: landing page, sample, page turn, voice, eyes-free mode, library, a PDF, and reload. This was the version before 28 Dec |

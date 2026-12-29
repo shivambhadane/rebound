@@ -4,6 +4,8 @@ Newest first. Add a row when a choice would be hard to guess from the code.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 29 Dec | Eyes-free mode can be opened from the landing page, asks the memory question aloud, and its Ask button needs one press | The owner asked for a stronger way for blind readers. Opening it needed sight, and our main idea was missing there |
+| 29 Dec | After a forgotten line is read aloud, the listener is taken back to their own place | Without a screen, "Back to page 4" is easy to miss, and being lost is worse than forgetting |
 | 28 Dec | Nothing in the book moves by itself: no page lifts under the pointer, and the light does not drift or flicker | The owner found it distracting while reading |
 | 28 Dec | A page turns in 0.85 seconds, not 1.15, and lands without a flutter | The same reason |
 | 28 Dec | Full screen has its own tools in the corner, which press the buttons in the hidden bars | The bars slid over the page and cut it off. Each button still has one place in the code |

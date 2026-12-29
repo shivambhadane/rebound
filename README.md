@@ -17,6 +17,8 @@ It works in English and 10 Indian languages: Bengali, Gujarati, Hindi, Kannada, 
 5. Go to the **Library** and open the story again. It asks you one question. Answer wrongly, and the pages turn back to the line you forgot.
 6. Add a PDF of your own.
 
+To try it without a screen, press **Listen without looking** on the home page. Close your eyes, listen a little, then press T or **Test me**.
+
 If the question does not appear, turn to the second page or later first, or press **Test my memory** in the Story tab.
 
 ## What Sarvam does here
@@ -70,7 +72,7 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 - Fill the whole screen with the book. The tools wait in the corner, and can be hidden. Or zoom in on a page.
 - Listen from any sentence, at 0.75 to 2 times the speed. The storyteller slows down in sad parts and speeds up in tense ones. The spoken sentence is tinted and underlined, on scans too, and the pages turn by themselves. A sleep timer can stop the story.
 - Choose your device's own voice instead: it is free and may work offline.
-- **Eyes-free mode** needs no screen. Tap to play or pause, swipe to move, and hold to speak: "Where am I?", "Explain this", "What has happened so far?" Every action also has a key and a button.
+- **Eyes-free mode** needs no screen. Tap to play or pause, swipe to move, and hold to speak: "Where am I?", "Explain this", "What has happened so far?" Every action also has a key and a button. Press **Ask** once and speak: it stops when you do. When you come back after a break, it asks one question aloud. If you forgot, it turns back, reads you the line, and returns to your place. Start it from the home page with **Listen without looking**, the first thing Tab or a screen reader reaches.
 
 | Key | Action |
 | --- | --- |
@@ -78,6 +80,7 @@ Scanning costs about ₹0.50 a page and narration about ₹2 per 1,000 character
 | Space | Start, pause or continue |
 | F | Full screen |
 | E | Eyes-free mode |
+| T, in eyes-free mode | Test my memory |
 | Hold V | Speak to the book |
 | X, S, C | Explain the line, summarise the pages, catch me up |
 | R, W | Repeat the sentence, say where I am |
@@ -139,7 +142,7 @@ After that, every push to `main` goes live. Do not set `REBOUND_TEST` there.
 - Answers can be wrong. In a check of 10 summaries, 2 had a mistake about who did what. The book always shows the line, so you can see for yourself.
 - The sample story's word and line help was made with Sarvam, then read and corrected by hand, and is saved with the story so that it is instant. In your own books, answers come straight from Sarvam.
 - Every Sarvam service has been tried for real, but with little text: one voice, one page and one spoken question in each language, all made by a computer. Noisy rooms and real accents are untested. The automated tests use simulated replies.
-- In eyes-free mode, the app's own messages are in English. The story and the answers are in your languages.
+- In eyes-free mode, the app's own messages are in English, and you leave the mode to choose another book. The story and the answers are in your languages.
 - Rebound is built for blind readers, but none has tried it yet. It was checked with one screen reader (Orca, on Linux), in Firefox and in Safari's engine, but not on a real phone or in Safari itself.
 - Clearing the browser's data removes your books and notes, and nothing moves between devices. Everyone who uses the same browser shares one library.
 - People on the same office or college network share one visitor's daily limit.

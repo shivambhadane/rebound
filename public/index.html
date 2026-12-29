@@ -8,23 +8,23 @@
   <meta name="theme-color" content="#fbfcf7">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/GoogleSans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <!-- Raise every v on this page when a file in public/ changes, so no browser goes on using an old copy. -->
   <script type="importmap">
   { "imports": {
-    "./book.js": "./book.js?v=6",
-    "./entry.js": "./entry.js?v=6",
-    "./help.js": "./help.js?v=6",
-    "./letters.js": "./letters.js?v=6",
-    "./library.js": "./library.js?v=6",
-    "./listen.js": "./listen.js?v=6",
-    "./menu.js": "./menu.js?v=6",
-    "./pdf.js": "./pdf.js?v=6",
-    "./rebound.js": "./rebound.js?v=6",
-    "./scan.js": "./scan.js?v=6",
-    "./shelf.js": "./shelf.js?v=6",
-    "./shelves.js": "./shelves.js?v=6",
-    "./story.js": "./story.js?v=6"
+    "./book.js": "./book.js?v=7",
+    "./entry.js": "./entry.js?v=7",
+    "./help.js": "./help.js?v=7",
+    "./letters.js": "./letters.js?v=7",
+    "./library.js": "./library.js?v=7",
+    "./listen.js": "./listen.js?v=7",
+    "./menu.js": "./menu.js?v=7",
+    "./pdf.js": "./pdf.js?v=7",
+    "./rebound.js": "./rebound.js?v=7",
+    "./scan.js": "./scan.js?v=7",
+    "./shelf.js": "./shelf.js?v=7",
+    "./shelves.js": "./shelves.js?v=7",
+    "./story.js": "./story.js?v=7"
   } }
   </script>
 </head>
@@ -33,6 +33,7 @@
 
   <!-- Landing page -->
   <div id="home" class="plain" hidden>
+    <a href="#sample" class="main-button listen-now" id="listen-first">Listen without looking</a>
     <header>
       <span class="brand">Rebound</span>
       <nav aria-label="Main">
@@ -116,7 +117,8 @@
         <h2>Now close your eyes.</h2>
         <div>
           <p>A storyteller reads the page aloud, slower in the sad parts and quicker in the tense ones. The line being spoken lights up, and the pages turn by themselves.</p>
-          <p>Eyes-free mode needs no screen. Tap to pause, swipe to move, or hold and ask, “What has happened so far?”</p>
+          <p>Eyes-free mode needs no screen. Tap to pause, swipe to move, or hold and ask, “What has happened so far?” With a screen reader, use its buttons.</p>
+          <a class="main-button listen-now" href="#sample">Listen without looking</a>
         </div>
       </section>
 
@@ -401,6 +403,7 @@
       <button data-does="repeat">Repeat</button>
       <button data-does="next">Next</button>
       <button data-does="where">Where am I?</button>
+      <button data-does="remember">Test me</button>
       <button id="eyes-ask">Ask</button>
       <button data-does="help">Help</button>
       <button data-does="leave">Leave</button>
@@ -484,7 +487,7 @@
   </dialog>
 
   <noscript><p>Rebound needs JavaScript to show and narrate your book.</p></noscript>
-  <script src="app.js?v=6" type="module"></script>
-  <script src="home.js?v=6" type="module"></script>
+  <script src="app.js?v=7" type="module"></script>
+  <script src="home.js?v=7" type="module"></script>
 </body>
 </html>

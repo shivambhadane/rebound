@@ -106,8 +106,12 @@ The sample story carries its own answers in `public/sample/help.json`, so it nev
 
 1. The reader holds the button or V. The browser records up to 25 seconds and measures how loud it was.
 2. A silent recording stops here. Sarvam once turned silence into a word that nobody said.
-3. `/api/voice` sends the rest to Saaras, then asks Prism which of 27 things was meant. Everyday sayings such as "What does this mean?" are matched directly (`SAYINGS` in `sarvam.py`) and need no call. A command that changes something needs a certainty of 0.6. Answers need less, because they change nothing.
+3. `/api/voice` sends the rest to Saaras, then asks Prism which of 28 things was meant. Everyday sayings such as "What does this mean?" are matched directly (`SAYINGS` in `sarvam.py`) and need no call. A command that changes something needs a certainty of 0.6. Answers need less, because they change nothing.
 4. The page does it, or sends the question to `/api/ask`. The answer is spoken, and the story goes on.
+
+The **Ask** button needs one press: the recording ends when the reader is quiet, because a screen reader keeps holding and swiping for itself. If nobody spoke, nothing is sent. Any other key or button lets the microphone go without sending.
+
+**The rebound by voice:** `quiz()` asks when eyes-free mode opens after a break, or when the reader says "test my memory", presses T or **Test me**. It listens for the answer. `judge()` turns to a forgotten line, reads it in the storyteller's voice, then goes back to the reader's own place.
 
 Short tones mark listening, heard, thinking, done and the ends of the book. Messages use the device's voice when it has one, because that is free and quick, or else the storyteller's.
 

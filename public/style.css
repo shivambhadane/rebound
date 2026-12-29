@@ -297,6 +297,7 @@ progress { display: block; width: min(100%, 34rem); height: 12px; accent-color: 
 #home #listen h2 { margin: 0; padding: 72px clamp(20px, 3vw, 40px) 40px; border-bottom: 1px solid #2b2a39; font-size: clamp(2.875rem, 6.7vw, 6rem); line-height: 1; letter-spacing: -.035em; }
 #listen div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 1.4375rem; }
 #listen p { padding: 40px; }
+#listen .main-button { grid-column: 1 / -1; justify-self: start; margin: 0 40px 48px; background: #ffcf5c; color: #171717; }
 #listen p + p { border-left: 1px solid #2b2a39; }
 #remember > div { background: #90e9cb; }
 #remember ul { margin: 0; padding: 0; list-style: none; font: 1.5rem/1.4 Tiro, serif; }
@@ -365,7 +366,8 @@ progress { display: block; width: min(100%, 34rem); height: 12px; accent-color: 
 #rebound-said p + p { font-weight: 600; }
 /* The first two Tab stops, seen only while they have the keyboard. */
 #skips { position: absolute; z-index: 5; top: 8px; left: 8px; display: flex; gap: 8px; }
-#skips button:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+#listen-first { position: absolute; z-index: 5; top: 8px; left: 8px; }
+#skips button:not(:focus), #listen-first:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 #bookmark { display: inline-flex; align-items: center; gap: 9px; }
 #bookmark svg { width: 13px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 #bookmark[aria-pressed="true"] svg { fill: var(--dye); stroke: var(--dye); }
@@ -551,7 +553,7 @@ mark { background: #ffe45c; color: #171717; }
 #eyes-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 1px; padding-bottom: env(safe-area-inset-bottom); background: #4a4c57; }
 #eyes-keys button { min-height: 68px; border: 0; background: #171923; color: #fff; font-size: 1.125rem; font-weight: 500; }
 #eyes-keys button:hover { background: #2a2d3b; }
-@media (max-width: 519px) { #eyes-keys button:last-child { grid-column: 1 / -1; } }
+@media (max-width: 519px) { #eyes-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); } #eyes-keys button { padding: 0 4px; font-size: 1rem; } }
 #eyes-keys button:focus-visible { outline: 4px solid var(--amber); outline-offset: -5px; }
 
 /* --- More --- */

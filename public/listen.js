@@ -82,8 +82,9 @@ export function hush() {
   hushDevice();
 }
 
-/** Say a message: with the device's voice when it has one, because that is free and quick, or else with the storyteller's. */
-export async function say(text, language, { clip, rate = 1 }) {
+/** Say a message: with the device's voice when it has one, because that is free and quick, or else with the storyteller's.
+ * story: gets the sound of a line of the book, so the storyteller reads it. */
+export async function say(text, language, { clip, rate = 1, story = null }) {
   hush();
   const mine = turn;
   // A clip can hold 600 letters.
@@ -93,12 +94,12 @@ export async function say(text, language, { clip, rate = 1 }) {
     else all.push(part);
     return all;
   }, []).map((line) => line.trim()).filter((line) => /[\p{L}\p{N}]/u.test(line));
-  for (const line of lines) {
-    if (deviceVoice(language)) {
+  for (const line of story ? [text] : lines) {
+    if (deviceVoice(language) && !story) {
       if (!(await utter(line, language, { rate }))) return false;
     } else {
       try {
-        const sound = await clip(line, language);
+        const sound = await (story ? story() : clip(line, language));
         if (mine !== turn) return false;
         const url = URL.createObjectURL(sound);
         mouth.src = url;
@@ -107,7 +108,9 @@ export async function say(text, language, { clip, rate = 1 }) {
         await new Promise((done) => { mouth.onended = mouth.onpause = mouth.onerror = done; });
         URL.revokeObjectURL(url);
       } catch {
-        if (mine === turn) tone("sorry");
+        if (mine !== turn) return false;
+        if (story && deviceVoice(language)) return utter(line, language, { rate });
+        tone("sorry");
         return false;
       }
     }
@@ -227,16 +230,18 @@ export function dictate() {
 // Every Indian script keeps its ten digits in a row, from a place that ends in 6: ५ is 5.
 const indianDigit = (digit) => (digit.charCodeAt(0) & 15) - 6;
 
-const HELP = "Tap to play or pause. Tap twice to hear a sentence again. Swipe left for the next sentence, and right to go back. "
+const HELP = "With a screen reader, use the buttons at the bottom of the screen. Press Ask, speak, and stop when you have finished. "
+  + "Without one, tap to play or pause. Tap twice to hear a sentence again. Swipe left for the next sentence, and right to go back. "
   + "Swipe up for the next paragraph, and down to go back. Swipe with two fingers to turn the page. "
   + "Hold and speak to ask me anything. You can say: where am I, explain this, what has happened so far, faster, "
-  + "bookmark this, or go to page ten. Say leave to go back to the book.";
+  + "bookmark this, or go to page ten. Say test my memory, and I will ask you a question. Say leave to go back to the book.";
 const SAY = "You can say: what does this mean, highlight this in pink, bookmark this line, add a note, translate this into Hindi, "
-  + "what has happened so far, go to page ten, or undo.";
-const NOTHING = "I didn’t hear anything. Hold, speak, then let go.";
+  + "what has happened so far, test my memory, go to page ten, or undo.";
+const NOTHING = "I didn’t hear anything. Please try again.";
+const FORGOT = /^\W*(?:i (?:forgot|forget|don['’]?t (?:know|remember))|no idea|(?:मैं )?भूल गय[ाी]|(?:मुझे )?याद नहीं|मी विसरल[ोे]|मला आठवत नाही)/iu; // No need to have this checked.
 const KEYS = "Space plays and pauses. The left and right arrows move by sentence, and up and down by paragraph. N and P turn the page. "
   + "R repeats. W says where you are. X explains. S gives a short summary. C catches you up. Plus and minus change the speed. "
-  + "Hold V and speak to ask me anything. Escape leaves.";
+  + "T tests your memory. Hold V and speak to ask me anything, or press the Ask button and just speak. Escape leaves.";
 
 /**
  * reader does the work on the book. Moves return false at either end. Those that answer return { text, language }.
@@ -248,21 +253,29 @@ export function createListening(reader) {
   const isOpen = () => box.open;
   let chat = null; // While the reader talks with the book by voice: { about }.
   let noting = false; // The next thing they say is their note.
+  let asked = null; // The question they are answering: { question, answer, line, position, language }.
+  let talk = {}; // How they speak now. auto: the book listens until they are quiet. spoke: a voice was heard.
   const english = "en-IN";
 
   let wasPlaying = false; // The story goes on after an answer, from the start of its sentence.
   let busy = 0; // Counts requests, so a late answer to an older one stays quiet.
 
   /** Give the reader a message, by voice in eyes-free mode and on the page elsewhere. */
-  async function tell(text, language = english, brief = false) {
+  async function tell(text, language = english, brief = false, story = null) {
     if (chat) return tellInChat(text, language, brief);
     if (!isOpen()) return reader.show(text, language, brief);
     $("eyes-text").textContent = text;
     $("eyes-text").lang = language;
-    return say(text, language, { clip: reader.clip });
+    return say(text, language, { clip: reader.clip, story });
   }
 
+  /** Let go of the microphone, and send nothing. */
+  function dropTalk() {
+    recorder?.then((stop) => stop()).catch(() => {});
+    recorder = asked = null;
+  }
   function interrupt() {
+    dropTalk();
     if (reader.playing()) {
       wasPlaying = true;
       reader.pause();
@@ -304,6 +317,7 @@ export function createListening(reader) {
 
   function move(step) {
     endChat();
+    dropTalk();
     hush();
     busy++;
     wasPlaying = false;
@@ -311,9 +325,9 @@ export function createListening(reader) {
   }
 
   const actions = {
-    play: () => { endChat(); wasPlaying = false; reader.play(); },
-    pause: () => { endChat(); wasPlaying = false; tone("done"); reader.pause(); },
-    repeat: () => { endChat(); wasPlaying = false; reader.play(); },
+    play: () => { endChat(); dropTalk(); hush(); busy++; wasPlaying = false; reader.play(); },
+    pause: () => { endChat(); dropTalk(); wasPlaying = false; tone("done"); reader.pause(); },
+    repeat: () => { endChat(); dropTalk(); hush(); busy++; wasPlaying = false; reader.play(); },
     next: () => move(() => reader.sentence(1)),
     back: () => move(() => reader.sentence(-1)),
     down: () => move(() => reader.paragraph(1)),
@@ -339,6 +353,7 @@ export function createListening(reader) {
       noting = true;
       answer(async () => ({ text: chat ? "What should the note say?" : "What should the note say? Hold and speak.", language: english }), true);
     },
+    remember: () => (isOpen() ? quiz() : reader.remember()),
     faster: () => mention(reader.speed(1)),
     slower: () => mention(reader.speed(-1)),
     help: () => (chat ? answer(async () => ({ text: SAY, language: english })) : isOpen() ? mention(matchMedia("(hover: hover)").matches ? KEYS : HELP) : reader.help()),
@@ -352,8 +367,59 @@ export function createListening(reader) {
     mention(reader.note(text[0].toUpperCase() + text.slice(1)));
   }
 
+  /* The rebound, without a screen: it asks, the reader answers aloud, and a forgotten line is read to them again. */
+
+  async function quiz(hello = "") {
+    const mine = interrupt();
+    state("Thinking");
+    const found = await waitFor(reader.question());
+    if (mine !== busy) return;
+    state();
+    if (!found?.question) {
+      await tell(found?.text || `${hello} There is not enough story yet to ask about. Listen a little first, then try again.`);
+      return goOn(mine);
+    }
+    await tell(`${hello} Here is a question about what you have heard.`);
+    if (mine === busy) await tell(found.question, found.language);
+    if (mine === busy) await tell("Say your answer after the sound, or say: I forgot.");
+    if (mine !== busy || !isOpen()) return;
+    const going = wasPlaying;
+    startTalking(false);
+    wasPlaying = going;
+    asked = found;
+  }
+  async function judge(found, reply) {
+    const mine = interrupt();
+    let result;
+    if (reply && !FORGOT.test(reply)) {
+      state("Thinking");
+      ({ result } = await waitFor(reader.check(found, reply).catch(() => ({})))); // The line itself is still the best answer.
+      if (mine !== busy) return;
+      state();
+    }
+    if (result === "yes") {
+      tone("done");
+      await tell(`Yes, you remember it. ${wasPlaying ? "" : "Play when you want to go on."}`);
+      return goOn(mine);
+    }
+    const start = { partly: "You have part of it.", not_yet: "Not quite." }[result] || (reply ? "That happens." : "I didn’t hear an answer.");
+    await tell(`${start} The book remembers. Going back to page ${reader.pageOf(found.position)}.`);
+    if (mine !== busy) return;
+    const back = reader.turnBack(found.position);
+    // Pressing play during the line goes on from there. Otherwise their own place comes back.
+    await tell(found.line, reader.language(), false, () => reader.lineClip(found.position));
+    if (mine !== busy) return;
+    back();
+    await tell(wasPlaying ? "Now back to your place." : "You are back at your own place. Play when you want to go on.");
+    goOn(mine);
+  }
+
   /** Do what was said. */
-  async function obey({ heard, command, language, pen, into }) {
+  async function obey({ heard, command, language, pen, into }, question) {
+    if (question) {
+      if (command === "leave") return close();
+      return judge(question, heard);
+    }
     if (noting) {
       noting = false;
       if (heard && command !== "leave" && command !== "undo") return saveNote(heard);
@@ -376,6 +442,7 @@ export function createListening(reader) {
     if (hands) endChat();
     interrupt();
     state("Listening");
+    talk = { auto: !hands, spoke: false };
     const mine = recorder = record(() => stopTalking(), hands ? null : untilQuiet());
     mine.then(() => recorder === mine && tone("listening")).catch(() => {}); // stopTalking() reports it.
   }
@@ -383,17 +450,21 @@ export function createListening(reader) {
     if (!recorder) return;
     const mine = busy;
     const mic = recorder;
-    recorder = null;
+    const question = asked;
+    const { auto, spoke } = talk;
+    recorder = asked = null;
     let said;
     try {
       const { recording, seconds, silent } = await (await mic)();
-      if (chat && (silent || !chat.spoke)) return endChat(true); // They had nothing more to say.
+      if (mine !== busy) return;
+      if (chat && (silent || !spoke)) return endChat(true); // They had nothing more to say.
+      if (question && (silent || !spoke)) return judge(question, "");
       tone("heard");
-      if (seconds < 0.4) {
+      if (seconds < 0.4 && !auto) {
         state();
         return mention("Hold while you speak, then let go.");
       }
-      if (silent) {
+      if (silent || (auto && !spoke)) {
         state();
         return mention(NOTHING);
       }
@@ -419,25 +490,24 @@ export function createListening(reader) {
       $("chat-text").textContent = "";
     }
     if (isOpen()) $("eyes-text").textContent = `“${said.heard}”`;
-    obey(said);
+    obey(said, question);
   }
 
   /* Talking with the book: tap once, then speak. It answers and listens again, until the reader is quiet or closes it. */
 
   /** Watches the loudness, moves the bars, and stops the recording when the reader has finished. */
   function untilQuiet() {
-    const mine = chat;
-    mine.spoke = false;
+    const mine = talk;
     const watch = listener(() => { mine.spoke = true; }, () => stopTalking());
     return (level) => {
-      if (mine !== chat || !recorder) return;
+      if (mine !== talk || !recorder) return;
       $("chat-bars").style.setProperty("--loud", Math.min(1, level * 3.2).toFixed(2));
       watch(level);
     };
   }
 
   function startChat() {
-    if (isOpen()) return startTalking();
+    if (isOpen()) return startTalking(false);
     if (chat && recorder) return stopTalking(); // Send it now.
     if (!chat) {
       reader.unlock();
@@ -515,9 +585,10 @@ export function createListening(reader) {
     const known = reader.known();
     const hello = known ? "Welcome back." : "Listen without looking.";
     const keys = matchMedia("(hover: hover)").matches;
-    const how = known ? `${keys ? "Press Space to go on, or hold V" : "Tap to go on, or hold"} and ask what has happened so far.` : keys
-      ? "Press Space to listen. Hold V and speak to ask me anything. Press the question mark to hear every key."
-      : "Tap to listen. Hold and speak to ask me anything. Hold and say help to hear more.";
+    const how = known ? `${keys ? "Press Space" : "Tap"} to go on, or press Ask and speak.` : keys
+      ? "Press Space to listen. Press the Ask button and speak to ask me anything. Press the question mark to hear every key."
+      : "Tap to listen. Press Ask at the bottom and speak to ask me anything. Press Help to hear more.";
+    if (!going && reader.due()) return quiz(hello);
     const mine = ++busy;
     wasPlaying = going;
     await tell(`${hello} ${reader.where()} ${going ? "" : how}`);
@@ -528,12 +599,12 @@ export function createListening(reader) {
   box.addEventListener("close", () => {
     hush();
     busy++;
-    recorder?.then((stop) => stop()).catch(() => {});
-    recorder = null;
+    dropTalk();
     reader.closed();
   });
 
   const toggle = () => {
+    dropTalk();
     hush();
     busy++;
     if (reader.playing()) reader.pause();
@@ -592,13 +663,14 @@ export function createListening(reader) {
   big.addEventListener("pointercancel", lift);
   // From the keyboard or a screen reader. A finger or mouse was dealt with above.
   big.addEventListener("click", (event) => {
-    if (event.timeStamp - touched < 700 || recorder) return;
+    if (event.timeStamp - touched < 700) return;
+    if (recorder) return talk.auto ? stopTalking() : undefined;
     reader.unlock();
     toggle();
   });
   big.addEventListener("contextmenu", (event) => event.preventDefault());
 
-  $("eyes-ask").addEventListener("click", () => (recorder ? stopTalking() : startTalking()));
+  $("eyes-ask").addEventListener("click", () => (recorder ? stopTalking() : startTalking(false))); // One press, then only the voice: a screen reader keeps holding for itself.
   $("eyes-keys").addEventListener("click", (event) => {
     const { does } = event.target.closest("button")?.dataset || {};
     if (does) actions[does]();
@@ -607,7 +679,7 @@ export function createListening(reader) {
   const SHORTCUTS = {
     arrowright: "next", arrowleft: "back", arrowdown: "down", arrowup: "up", n: "next_page", p: "previous_page",
     pagedown: "next_page", pageup: "previous_page", r: "repeat", w: "where", x: "explain", s: "summarise", c: "recap",
-    h: "highlight", b: "bookmark", "+": "faster", "=": "faster", "-": "slower", "?": "help", e: "leave",
+    h: "highlight", b: "bookmark", t: "remember", "+": "faster", "=": "faster", "-": "slower", "?": "help", e: "leave",
   };
   box.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

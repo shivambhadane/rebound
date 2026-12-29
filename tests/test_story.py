@@ -100,7 +100,7 @@ def test_what_was_spoken(client, server, words, picked, sure, wanted):  # noqa: 
 
 
 @pytest.mark.parametrize("words, wanted", [
-    ("What does this mean?", "explain"), ("इसका मतलब क्या है?", "explain"), ("याचा अर्थ काय?", "explain"), ("Undo that.", "undo"),
+    ("What does this mean?", "explain"), ("इसका मतलब क्या है?", "explain"), ("याचा अर्थ काय?", "explain"), ("Undo that.", "undo"), ("Test my memory", "remember"),
 ])
 def test_everyday_sayings_need_no_choice(client, server, words, wanted):  # noqa: F811
     seen, replies = server

@@ -1,10 +1,10 @@
 import { judgeLink } from "./entry.js";
 import * as helper from "./help.js";
 import * as library from "./library.js";
-import { SILENCE, createListening, deviceVoice, hushDevice, say, utter } from "./listen.js";
+import { SILENCE, createListening, deviceVoice, hushDevice, say, tone, utter } from "./listen.js";
 import { PENS, RIBBONS, closeMenu, openMenu, swatches } from "./menu.js";
 import { addOwnBooks, describe, showLibrary } from "./shelves.js";
-import { createRebound } from "./rebound.js";
+import { AWAY, createRebound } from "./rebound.js";
 import { chaptersOf, createStory } from "./story.js";
 import { add, compose, fileOf, pagesOf, readScans, readyBook, request, send, wanted } from "./shelf.js";
 
@@ -268,6 +268,8 @@ function chapterLeft() {
   return `${minutes} min left in this chapter`;
 }
 
+let toAsk = false; // Is a question about the last visit still waiting?
+let eyesNext = false; // The next book opens in eyes-free mode.
 const ENOUGH = 4; // Lines read before there is something to forget.
 
 async function startReading(found, line) {
@@ -313,7 +315,11 @@ async function startReading(found, line) {
   $("story").focus({ preventScroll: true });
   announce(`Your book is ready. ${whereAmI()} Press Space to listen.`);
   // The sample asks at once, so that anyone can try it.
-  if (settings.rebounds && !line && place >= ENOUGH) rebound.welcome(book.id === "sample" ? 0 : kept.opened || 0);
+  const since = book.id === "sample" ? 0 : kept.opened || 0;
+  toAsk = settings.rebounds && !line && place >= ENOUGH && Date.now() - since >= AWAY;
+  if (eyesNext) ears.open();
+  else if (toAsk) rebound.welcome();
+  eyesNext = false;
   if (found.ready) return;
   // The PDF's own list of chapters can come a moment later.
   const list = await fileOf(found.id).then((file) => file?.chapters()).catch(() => []);
@@ -2035,7 +2041,7 @@ const story = createStory({
 });
 
 const rebound = createRebound({
-  question: story.oneQuestion, jump, listen: speak, pageOf, low: (position) => Boolean(paper?.low(position)), announce, home: () => $("story"),
+  question: story.oneQuestion, jump, listen: speak, pageOf, answered: () => { toAsk = false; }, low: (position) => Boolean(paper?.low(position)), announce, home: () => $("story"),
   quiet: () => !$("reader").hidden && state === "idle" && !ears.isOpen() && !ears.chatting() && !document.querySelector("dialog[open]"),
 });
 
@@ -2147,11 +2153,29 @@ const ears = createListening({
     if (on) button.dataset.on = "1";
     else delete button.dataset.on;
   },
-  unlock() {
-    if (allowed) return;
-    allowed = true;
-    audio.src = SILENCE;
-    audio.play().catch(() => {});
+  unlock,
+  /** Is it time to ask about the last visit? It says so once. */
+  due() {
+    rebound.close();
+    const due = toAsk;
+    toAsk = false;
+    return due;
+  },
+  question: async () => (visible().length ? story.oneQuestion(true) : null),
+  check: ({ question, answer, line: shows }, reply) => helper.check({ question, answer, line: shows, reply }),
+  pageOf: (position) => pageOf(position) + 1, language: () => book.language,
+  lineClip: (position) => (settings.voice === "device" ? Promise.reject(new Error()) : clipOf(position)),
+  /** Turn to a line, and give back the way to where the reader was. */
+  turnBack(position) {
+    const from = anchor();
+    jump(position);
+    return () => {
+      jump(from);
+      forgetOldPlace();
+    };
+  },
+  async remember() {
+    if (!(await rebound.test())) toast("There is not enough story yet to ask about.");
   },
   known() {
     const known = settings.knowsEyes;
@@ -2160,6 +2184,20 @@ const ears = createListening({
     return known;
   },
   closed: () => focusStory(),
+});
+/** Phones allow sound only from a tap. */
+function unlock() {
+  if (allowed) return;
+  allowed = true;
+  audio.src = SILENCE;
+  audio.play().catch(() => {});
+}
+// From the landing page, straight into the sample story without a screen.
+for (const link of document.querySelectorAll(".listen-now")) link.addEventListener("click", () => {
+  unlock();
+  tone("done");
+  if (deviceVoice("en-IN")) utter("Opening the sample story.", "en-IN");
+  eyesNext = true;
 });
 for (const button of document.querySelectorAll(".open-eyes")) button.addEventListener("click", () => {
   if ($("more").open) $("more").close();
