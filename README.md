@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="Rebound logo" width="420">
+</p>
+
 # Rebound
 
 **Rebound turns your PDFs into real books. And when you forget something, the book turns back to it.**
